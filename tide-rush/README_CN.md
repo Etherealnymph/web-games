@@ -1,6 +1,48 @@
-# 逐潮 · TIDE RUSH
+<a name="top"></a>
 
-**简体中文** · [English](README_EN.md) · [概览](README.md) · [游戏分区](https://github.com/Etherealnymph/web-projects/blob/main/portal/docs/sections/games/README_CN.md) · [GitHub Pages](https://etherealnymph.github.io/web-games/tide-rush/)
+<p align="center">
+  <a href="https://etherealnymph.github.io/web-games/tide-rush/"><img src="../.github/readme/guanlan.svg" alt="逐潮 · Tide Rush" width="106"></a>
+</p>
+
+<h1 align="center">逐潮 · Tide Rush</h1>
+
+<p align="center">
+  <strong>驾驶喷射艇穿过峡湾，在下一座跳台练一次空翻。</strong>
+</p>
+
+<p align="center">
+  <a href="README_CN.md"><img src="../.github/readme/cn-on.svg" alt="简体中文"></a> &nbsp; <a href="README_EN.md"><img src="../.github/readme/en-off.svg" alt="English"></a>
+</p>
+
+<p align="center">
+  <a href="https://etherealnymph.github.io/web-games/tide-rush/"><img src="../.github/readme/open-cn.svg" alt="打开网站"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Etherealnymph/web-games"><img src="https://img.shields.io/github/stars/Etherealnymph/web-games?style=flat" alt="GitHub Stars"></a>
+  <a href="https://etherealnymph.github.io/web-games/tide-rush/"><img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-WebGL-067998" alt="WebGL"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-%E8%A7%81%E8%AF%B4%E6%98%8E-8653a4" alt="见说明"></a>
+</p>
+
+<div align="center">
+
+[本仓目录](../README_CN.md) &nbsp;·&nbsp; [四站总览](https://github.com/Etherealnymph/web-projects/blob/main/README_CN.md) &nbsp;·&nbsp; [下载中心](https://etherealnymph.github.io/web-projects/portal/downloads.html) &nbsp;·&nbsp; [工程文件](https://github.com/Etherealnymph/web-games/tree/main/tide-rush) &nbsp;·&nbsp; [子项目](#children) · [⭐ Star](#stars)
+
+</div>
+
+<p align="center">
+  <a href="https://etherealnymph.github.io/web-games/tide-rush/"><img src="previews/race.jpg" alt="逐潮 · Tide Rush · 界面预览" width="860"></a><br>
+  <sub>逐潮 · Tide Rush · 界面预览</sub>
+</p>
+
+## 从这里开始
+
+在自由航行里熟悉转向与落水角度，再到三条航线之一和五名电脑选手比赛。请开启 WebGL 2。
+
+[原项目说明](README.md)
+
+<details>
+<summary>详细说明、操作与工程结构</summary>
 
 一款单人 3D 喷射艇竞速游戏。双击 [index.html](./index.html) 即可用支持 WebGL 2 的 Chrome 或 Edge 打开。文件引入的是项目内的脚本、矢量图和 Three.js，游玩时可断网，无须安装或启动服务器。
 
@@ -83,3 +125,48 @@ Python 测试使用 Playwright 和已安装的 Chrome，在临时浏览器配置
 渲染依赖为 Three.js r152，许可见 [MIT License](./vendor/three-LICENSE.txt)。
 
 [Three.js 许可证](vendor/three-LICENSE.txt)
+
+</details>
+
+<a name="children"></a>
+
+## 子项目与独立入口
+
+| 项目 | 用途 | README | 入口 |
+| --- | --- | --- | --- |
+| **Tide Rush · 验证与回归<br>`tests`** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/tide-rush/tests) |
+
+<a name="stars"></a>
+
+## ⭐ Star 趋势与认可
+
+如果这个项目对你有用，欢迎[⭐ 给 web-games 点 Star](https://github.com/Etherealnymph/web-games)。
+
+下图和头像来自主站 web-projects，统计范围为整个仓库。 [本仓库趋势](https://www.star-history.com/#Etherealnymph/web-games&Date) · [本仓库贡献者](https://github.com/Etherealnymph/web-games/graphs/contributors)
+
+<p align="center">
+  <a href="https://www.star-history.com/#Etherealnymph/web-projects&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Etherealnymph/web-projects&amp;type=Date&amp;theme=dark">
+      <img src="https://api.star-history.com/svg?repos=Etherealnymph/web-projects&amp;type=Date" width="660" alt="主站仓库 Star 历史">
+    </picture>
+  </a>
+</p>
+
+### 感谢贡献者
+
+<p align="center">
+  <a href="https://github.com/Etherealnymph/web-projects/graphs/contributors"><img src="https://contrib.rocks/image?repo=Etherealnymph/web-projects" alt="观澜主站贡献者"></a>
+</p>
+
+[贡献记录](https://github.com/Etherealnymph/web-projects/graphs/contributors) · [提交反馈](https://github.com/Etherealnymph/web-games/issues) · [项目维护者](https://github.com/Etherealnymph)
+
+<a name="license"></a>
+
+## 📄 许可证
+
+本目录未声明统一的开源许可证。复用前请核对各文件的授权，未注明的部分请先联系作者。
+
+[vendor/three-LICENSE.txt](vendor/three-LICENSE.txt)
+
+[↑ 回到顶部](#top)

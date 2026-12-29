@@ -1,5 +1,9 @@
 # 世界文件
 
+<p align="center">
+  <a href="README_cn.md"><img src="../../.github/readme/cn-off.svg" alt="简体中文"></a> &nbsp; <a href="README_en.md"><img src="../../.github/readme/en-off.svg" alt="English"></a>
+</p>
+
 ## 案例世界
 
 五个案例世界由 `js/worldgen.js` 程序化生成，不在这里存放大文件：

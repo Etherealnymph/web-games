@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>Starbloom</title>
+<title>Starbloom · 地球漫游</title>
 <meta name="theme-color" content="#071124">
 <link rel="icon" type="image/svg+xml" href="art/icon.svg">
 <script src="settings.js"></script>
@@ -31,27 +31,77 @@
 <div id="ui">
   <header>
     <button class="logo" data-act="home" title="回到初始花园"><img alt="" src="art/icon.svg">Starbloom</button>
+    <button data-act="earthQuick" title="打开地球全图，选择降落点 (T)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.1" ry="9.5"/><path d="M2.5 12h19M4.4 6.4q7.6 3 15.2 0M4.4 17.6q7.6-3 15.2 0"/></svg>
+      地球图
+    </button>
     <nav>
       <button data-act="auto" title="自动漫游" aria-pressed="false"><svg><use href="#auto"/></svg><span>自动漫游</span></button>
       <button data-act="center" title="镜头回正 (C)" aria-label="镜头回正"><svg><use href="#center"/></svg></button>
-      <button data-act="sound" title="环境音" aria-pressed="false"><svg><use href="#sound"/></svg></button>
+      <button data-act="sound" title="环境与载具音效" aria-label="环境与载具音效" aria-pressed="false"><svg><use href="#sound"/></svg></button>
       <button data-act="photo" title="保存无界面照片"><svg><use href="#camera"/></svg></button>
       <button data-act="clean" title="隐藏界面"><svg><use href="#eye"/></svg></button>
       <button data-act="settings" title="设置"><svg><use href="#tune"/></svg></button>
     </nav>
   </header>
   <div id="aim" hidden></div>
+  <div id="touchdown" hidden aria-hidden="true"><i></i><span></span></div>
   <div id="verse" hidden></div>
   <div id="localActions" hidden>
     <button data-act="anchor" title="相对天体停驻 (G)">停驻</button>
     <button data-act="land" title="地表游览 (L)">登陆</button>
-    <button data-act="earth" title="地球旅行 (T)">地球图</button>
-    <button data-act="siege" title="烽火山河 · 当前城市攻城战 (K)" hidden>攻城</button>
+    <button data-act="earth" title="地球全图 (T)">地球图</button>
+    <button data-act="observe" title="近地轨道观测或火箭发射 (U)" hidden>观测航天器</button>
+    <button data-act="car" title="上车或下车 (F)" hidden>上车</button>
+    <button data-act="plane" title="驾驶飞机、直升机或降落 (X)" hidden>飞机</button>
+    <button data-act="boat" title="在码头上下船 (E)" hidden>登艇</button>
+    <button data-act="train" title="在站台上下车 (E)" hidden>登车</button>
+    <button data-act="tour" title="乘观光车或就近下车 (E)" hidden>校园观光</button>
+    <button data-act="trial" title="开始或退出计时挑战 (Y)" hidden>计时挑战</button>
     <button data-act="fight" title="击退星晶 (J)">作战</button>
     <button data-act="build" title="选择建筑 (B)">建设</button>
     <button data-act="place" title="确认建设 (F)">放置</button>
     <button data-act="cancelBuild" title="取消建设">取消</button>
     <button data-act="launch" title="返回太空 (L)">升空</button>
+  </div>
+  <div id="launchStatus" hidden>
+    <div><b id="launchVehicle"></b><span id="launchStage"></span></div>
+    <button data-act="skipLaunch" title="跳过发射过程 (U)">跳过</button>
+    <button data-act="abortLaunch" title="返回发射场 (Esc)">返回</button>
+  </div>
+  <aside id="orbitTools" hidden aria-label="近地轨道观测">
+    <div><b id="satName"></b><span id="satDetail"></span></div>
+    <div class="orbitButtons">
+      <button data-act="previousSat" title="上一个航天器 ([)">‹</button>
+      <button data-act="nextSat" title="下一个航天器 (])">›</button>
+      <button data-act="satNear" title="拉近">＋</button>
+      <button data-act="satFar" title="拉远">−</button>
+      <button data-act="leaveSat" title="结束观测 (U)">自由飞行</button>
+    </div>
+  </aside>
+  <aside id="navigator" hidden>
+    <button id="radar" data-act="earth" aria-label="打开地球全图"><canvas id="miniEarth" width="340" height="340"></canvas></button>
+    <div id="turns" hidden><strong></strong><span></span></div>
+  </aside>
+  <aside id="playfield" aria-label="实地任务" hidden>
+    <div class="playHeader"><b id="playTitle"></b><strong id="playValue"></strong>
+      <button id="playFold" aria-label="收起任务" aria-expanded="true">−</button></div>
+    <div class="playMeter"><i id="playProgress"></i></div>
+    <div id="playTip"></div>
+    <div id="playActions"></div>
+  </aside>
+  <div id="vehicleKeys" hidden>
+    <button data-act="holdSpeed" title="保持车速，方向由你控制 (Z)" hidden>定速</button>
+    <button data-act="drive" title="自动驾驶或手动接管 (R)">自动驾驶</button>
+    <button data-act="driverView" title="切换视角 (V)">视角</button>
+    <button data-act="travelPace" title="自动驾驶长途倍速，进弯时降速 (G)" hidden>倍速 ×1</button>
+    <button data-act="stopRoute" title="结束导航">结束导航</button>
+  </div>
+  <div id="pedals" hidden>
+    <button data-hold="KeyE" aria-label="爬升">＋</button>
+    <button data-hold="KeyQ" aria-label="下降">−</button>
+    <button data-hold="ShiftLeft">加速</button>
+    <button data-hold="Space">刹车</button>
   </div>
   <div id="riding" role="group" aria-label="骑乘模式" hidden>
     <button data-act="follow" aria-pressed="true" title="沿动物的路线飞行 (R)"><svg><use href="#trail"/></svg>跟随动物</button>
@@ -79,6 +129,7 @@
       <div id="conditions"></div>
       <strong id="speedNow">0 km/s</strong>
       <div id="coords"></div>
+      <small id="groundCredit" hidden></small>
     </section>
     <div class="places">
       <button data-act="prev" title="上一个地标"><svg><use href="#back"/></svg></button>
@@ -93,8 +144,53 @@
 <div id="notice" role="status" hidden></div>
 <input id="loadJourney" type="file" accept=".json,application/json" hidden>
 <dialog id="sheet" aria-labelledby="sheet-title"><button class="x" data-act="close" aria-label="关闭"><svg><use href="#close"/></svg></button><div id="content"></div></dialog>
-<dialog id="battlefield" aria-label="烽火山河攻城战">
-  <div id="battleLoading"><img src="art/icon.svg" alt=""><b id="battlePlace"></b><p>正在进入战场</p><button data-act="leaveSiege">返回星旅</button></div>
+<dialog id="earthAtlas" aria-labelledby="atlasTitle">
+  <div class="mapHead">
+    <h2 id="atlasTitle">地球全图</h2>
+    <label class="mapSearch">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+      <input id="earthSearch" type="search" placeholder="搜索地名、河流、车站或游戏" aria-label="搜索地名、河流、车站或游戏" autocomplete="off">
+      <output id="hits"></output>
+      <button id="nextMatch" aria-label="下一个匹配项" title="下一个匹配项 (Enter)" hidden><svg><use href="#right"/></svg></button>
+    </label>
+    <select id="routeGroup" aria-label="地图图层"></select>
+    <button id="atlasClose" aria-label="关闭地球图"><svg><use href="#close"/></svg></button>
+  </div>
+  <div id="mapViewport">
+    <canvas id="worldMap" tabindex="0" aria-label="地球全域图，可拖动、滚轮或双指缩放，方向键移动，加减键缩放，回车选点"></canvas>
+    <div id="compass" aria-hidden="true"><b>N</b><i></i></div>
+    <div class="mapZoom">
+      <button id="globalView" title="查看全球">全球</button>
+      <button id="locate" aria-label="定位当前位置" title="定位当前位置"><svg><use href="#center"/></svg></button>
+      <button id="zoomIn" aria-label="放大地图">＋</button>
+      <button id="zoomOut" aria-label="缩小地图">−</button>
+    </div>
+    <div id="mapScale"></div>
+    <a id="mapCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" hidden>© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap</a>
+    <div id="mapKey"><span>当前位置</span><span>城市</span><span>景点</span><span>玩法</span><span>车站</span><span>机场</span><span>自然</span><span>航天</span>
+      <button data-layer="公路" title="突出公路和桥梁">公路</button>
+      <button data-layer="水路" title="查看附近河流和码头">河流</button>
+      <button data-layer="铁路" title="展开铁路网和车站">铁路</button>
+    </div>
+    <div id="mapPlans" role="group" aria-label="切换路线预览" hidden>
+      <button data-route="road" hidden>公路</button>
+      <button data-route="rail" hidden>铁路</button>
+      <button data-route="water" hidden>水路</button>
+      <button data-route="air" hidden>航空</button>
+    </div>
+    <div id="mapHint"></div>
+  </div>
+  <section class="mapFoot">
+    <div class="mapDesc" aria-live="polite"><small id="atlasType"></small><strong id="atlasName"></strong><span id="atlasDetail"></span><span id="atlasGuide"></span></div>
+    <div class="mapActions">
+      <button id="mapCancel" hidden>结束导航</button>
+      <button id="mapDrive">公路导航</button>
+      <button id="mapTrain" hidden>乘列车</button>
+      <button id="mapBoat" hidden>航道导航</button>
+      <button id="mapFly">直升机前往</button>
+      <button id="mapLand">在此降落</button>
+    </div>
+  </section>
 </dialog>
 <script src="vendor/three.min.js"></script>
 <script src="cosmos.js"></script>
@@ -113,13 +209,81 @@
 <script src="pilot.js"></script>
 <script src="companions.js"></script>
 <script src="earth-models.js"></script>
+<script src="game-cores.js"></script>
+<script src="wafer-core.js"></script>
 <script src="districts.js"></script>
+<script src="squares.js"></script>
+<script src="mini-data.js"></script>
+<script src="precincts.js"></script>
+<script src="heritage.js"></script>
+<script src="globe-data.js"></script>
+<script src="campus-data.js"></script>
+<script src="scroll-data.js"></script>
+<script src="landmarks.js"></script>
+<script src="waterfront.js"></script>
+<script src="geography.js"></script>
+<script src="orbital-craft.js"></script>
+<script src="space-traffic.js"></script>
+<script src="climate.js"></script>
+<script src="civil-life.js"></script>
+<script src="highways-data.js"></script>
+<script src="roads.js"></script>
+<script src="rivers-data.js"></script>
+<script src="riverbanks-data.js"></script>
+<script src="waterways.js"></script>
+<script src="railways.js"></script>
+<script src="railvista-core.js"></script>
+<script src="rail-dispatch.js"></script>
+<script src="rail-journey.js"></script>
+<script src="rail-service.js"></script>
+<script src="rail-districts.js"></script>
+<script src="rail-console.js"></script>
+<script src="skyline.js"></script>
+<script src="airfield-core.js"></script>
+<script src="transport.js"></script>
+<script src="zones.js"></script>
+<script src="circuit-board.js"></script>
+<script src="exhibits.js"></script>
+<script src="launchpads.js"></script>
+<script src="terminals.js"></script>
+<script src="campuses.js"></script>
 <script src="excursions.js"></script>
 <script src="sentinels.js"></script>
 <script src="waterworks.js"></script>
 <script src="surface.js"></script>
+<script src="landscape.js"></script>
+<script src="airspace.js"></script>
+<script src="stream.js"></script>
+<script src="street-route.js"></script>
+<script src="access.js"></script>
+<script src="trials.js"></script>
+<script src="path-following.js"></script>
+<script src="earth-world.js"></script>
+<script src="cartography.js"></script>
+<script src="travel-plans.js"></script>
+<script src="earth-map.js"></script>
+<script src="playfield.js"></script>
+<script src="monuments.js"></script>
+<script src="surroundings-data.js"></script>
+<script src="headlands.js"></script>
+<script src="promenades.js"></script>
+<script src="riverbanks.js"></script>
+<script src="observation.js"></script>
+<script src="sights.js"></script>
+<script src="mistport.js"></script>
+<script src="tactics.js"></script>
+<script src="activities.js"></script>
+<script src="arcade.js"></script>
+<script src="labs.js"></script>
+<script src="wafer.js"></script>
+<script src="air-service.js"></script>
+<script src="workshop.js"></script>
 <script src="wonders.js"></script>
 <script src="progress.js"></script>
+<script src="release.js"></script>
 <script src="check-updates.js"></script>
+<script src="ambience-data.js"></script>
+<script src="vehicle-sound.js"></script>
+<script src="earth-audio.js"></script>
 <script src="flight.js"></script>
 </body></html>

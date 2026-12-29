@@ -1,5 +1,7 @@
 # 云岫列车 · RailVista 1.2
 
+[简体中文](README_cn.md) · [English](README_en.md) · [打开网站 / Open website](https://etherealnymph.github.io/web-games/railvista/)
+
 [上车或续玩](index.html) · [试驾对照与性能](DRIVE-TEST.md) · [车站和车型资料](REFERENCES.md) · [返回总入口](https://etherealnymph.github.io/web-projects/index.html)
 
 保留整个 `railvista` 文件夹，用支持 WebGL 的浏览器打开 `index.html`。**首次进入时，你在桂林西的驾驶室里，列车停稳等你发车。** 向前推右侧手柄或按住 **W**，关门后起步。按 **X** 回中惰行，按 **E** 维持当时的速度。切换到自动停站用 **A**，车外环绕用 **C**，回驾驶室用 **2**。
@@ -108,3 +110,12 @@
 - 直接打开主入口会尝试恢复当前旅程。预设链接和[全新行程](index.html?new=1)会替换上一次未完成的行程。从「全新行程」上车后，刷新同一标签页可续开。偏好、印章和分数保存在当前浏览器，相册使用 IndexedDB。清除站点数据会移除这些记录。换设备或访问路径前可下载照片。
 - 旧版行程按线路和车型原来的位置映射到新名称，重新计算站间里程，保留站台偏移。新旧印章共用原有线路和站点编号。旧版默认自动停站存档首次载入会改为手动驾驶，新版会记住主动选择的模式。
 - [运行规则](rail.js)与[站车数据](atlas.js)可以单独测试。图形、操纵和音效均在本机运行。参见[离线材质出处](assets/TEXTURES.md)、[Three.js 许可](assets/THREE-LICENSE.txt)及[测试命令](DRIVE-TEST.md)。
+
+<a name="children"></a>
+
+## 子项目与独立入口
+
+| 项目 | 用途 | README | 入口 |
+| --- | --- | --- | --- |
+| **RailVista · 验证与回归<br>`tests`** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/railvista/tests) |
+| **云岫列车 · RailVista · 轨道场景材质** | 对照材质脚本与车窗外的地表，找出重复使用的场景纹理。 | [中文](assets/README_cn.md) · [EN](assets/README_en.md) | [打开](https://etherealnymph.github.io/web-games/railvista/) |

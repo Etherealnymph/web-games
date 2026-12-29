@@ -3,7 +3,8 @@ Object.assign(SB,(()=>{
   const {T,V}=SB;
   // A short optional encounter. Only the floating crystals are targets.
   function patrol(world,cam){
-    const root=SB.group(world.scene),targets=[],boat=world.area?.track!=null;
+    const root=SB.group(world.scene),targets=[],boat=world.mode==='boat';
+    root.name='patrol';
     const gem=new T.OctahedronGeometry(.44),ring=new T.TorusGeometry(.56,.044,6,28);
     const cyan=new T.MeshBasicMaterial({color:0x76fff3}),red=new T.MeshBasicMaterial({color:0xff4660});
     const metal=new T.MeshStandardMaterial({color:0x36165b,emissive:0x521566,flatShading:true});

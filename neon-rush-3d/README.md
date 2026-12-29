@@ -1,5 +1,7 @@
 # 霓虹疾驰 · NEON RUSH
 
+[简体中文](README_cn.md) · [English](README_en.md) · [打开网站 / Open website](https://etherealnymph.github.io/web-games/neon-rush-3d/)
+
 [打开项目](index.html) · [在线访问](https://etherealnymph.github.io/web-games/neon-rush-3d/) · [返回观澜](https://etherealnymph.github.io/web-projects/index.html)
 
 在 3D 赛道中躲避障碍，收集能量核心。

@@ -1,18 +1,52 @@
+<a name="top"></a>
+
+<p align="center">
+  <a href="https://etherealnymph.github.io/web-games/mini-world/"><img src="../.github/readme/guanlan.svg" alt="Mini World" width="106"></a>
+</p>
+
+<h1 align="center">Mini World</h1>
+
+<p align="center">
+  <strong>Build in a block city, climb its stairs and ride its elevators.</strong>
+</p>
+
+<p align="center">
+  <a href="README_CN.md"><img src="../.github/readme/cn-off.svg" alt="简体中文"></a> &nbsp; <a href="README_EN.md"><img src="../.github/readme/en-on.svg" alt="English"></a>
+</p>
+
+<p align="center">
+  <a href="https://etherealnymph.github.io/web-games/mini-world/"><img src="../.github/readme/open-en.svg" alt="Open website"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Etherealnymph/web-games"><img src="https://img.shields.io/github/stars/Etherealnymph/web-games?style=flat" alt="GitHub Stars"></a>
+  <a href="https://etherealnymph.github.io/web-games/mini-world/"><img src="https://img.shields.io/badge/Platform-WebGL-067998" alt="WebGL"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/License-See%20notes-8653a4" alt="See notes"></a>
+</p>
+
 <div align="center">
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-Open-2f6feb?style=flat-square)](https://etherealnymph.github.io/web-games/mini-world/) [![Portal](https://img.shields.io/badge/Portal-All_Projects-6e7781?style=flat-square)](https://etherealnymph.github.io/web-projects/index.html#projects) ![Stack](https://img.shields.io/badge/Stack-Three.js%20%7C%20WebGL-000000?style=flat-square)
+[Site index](../README_EN.md) &nbsp;·&nbsp; [All sites](https://github.com/Etherealnymph/web-projects/blob/main/README_EN.md) &nbsp;·&nbsp; [Download center](https://etherealnymph.github.io/web-projects/portal/downloads.html) &nbsp;·&nbsp; [Files](https://github.com/Etherealnymph/web-games/tree/main/mini-world) &nbsp;·&nbsp; [Subprojects](#children) · [⭐ Star](#stars)
 
-# Mini World · Windward Isles
+</div>
+
+<p align="center">
+  <a href="https://etherealnymph.github.io/web-games/mini-world/"><img src="docs/windward.jpg" alt="An in-game view of the block world" width="860"></a><br>
+  <sub>An in-game view of the block world</sub>
+</p>
+
+## Start here
+
+Enter a multistory building in a sample world and switch to build mode to change one corner. A separate entry opens the Luo River scene.
+
+[Luo River](https://etherealnymph.github.io/web-games/mini-world/luoshen.html) · [Project notes](README.md)
+
+<details>
+<summary>Detailed guide and project structure</summary>
 
 **Fly a seaplane through 49 rings across three island courses, then explore and build in ten sandboxes.**
 
-[![English](https://img.shields.io/badge/English-README__EN-2f6feb?style=flat-square)](README_EN.md) [![中文](https://img.shields.io/badge/%E4%B8%AD%E6%96%87-README__CN-d1492f?style=flat-square)](README_CN.md) [![README](https://img.shields.io/badge/README-index-6e7781?style=flat-square)](README.md)
-
-**English** · [简体中文](README_CN.md) · [README index](README.md) · [All projects](../README.md)
-
 <a href="docs/windward.jpg"><img src="docs/windward.jpg" alt="Mini World screenshot" width="880"></a>
-
-</div>
 
 ## Getting started
 
@@ -42,14 +76,6 @@ Mini World is a no-build Three.js sandbox. Walk through Beijing, Washington, Tok
 - AI dialogue building, world notes and a guestbook, weather and seasons, soldier squads and naval combat.
 - Import/export for worlds, weapons and characters; only local Three.js r150, no build step.
 
-## Live entry
-
-| Entry | Link |
-| --- | --- |
-| Project portal | [etherealnymph.github.io/web-projects/index.html#projects](https://etherealnymph.github.io/web-projects/index.html#projects) |
-| Direct page | [https://etherealnymph.github.io/web-games/mini-world/](https://etherealnymph.github.io/web-games/mini-world/) |
-| Local | Run `python serve.py`, or serve the root and open `http://127.0.0.1:8123/mini-world/` (HTTP is needed for model and AI features). |
-
 ## Project structure
 
 ```text
@@ -67,40 +93,58 @@ mini-world/
 └─ docs/windward.jpg
 ```
 
-Original detailed notes (Chinese): [README_ORIGINAL.md](README_ORIGINAL.md).
+Original detailed notes (Chinese): [工程参考 · Implementation notes](README.md#reference).
 
 ## Boundaries and notes
 
 - Worlds and landmarks are artistic approximations, not surveyed replicas. WebGL frame rate depends on the device.
 
-## Other projects
+</details>
 
-| Project | README | Live page |
-| --- | --- | --- |
-| **Analog Atlas** / 硅海图谱 | [README](https://github.com/Etherealnymph/web-education/blob/main/analog-atlas/README.md) | [Open](https://etherealnymph.github.io/web-education/analog-atlas/) |
-| **Bilingual Dictionary** / 中英双语词典 | [README](https://github.com/Etherealnymph/web-education/blob/main/bilingual-dictionary/README.md) | [Open](https://etherealnymph.github.io/web-education/bilingual-dictionary/) |
-| **Blog Platform** / 博客平台 | [README](https://github.com/Etherealnymph/web-projects/blob/main/blog-platform/README.md) | — *(server-side)* |
-| **Circuit Lab** / 观澜电路 | [README](https://github.com/Etherealnymph/web-education/blob/main/circuit-lab/README.md) | [Open](https://etherealnymph.github.io/web-education/circuit-lab/) |
-| **Field Drift** / 场海 | [README](https://github.com/Etherealnymph/web-education/blob/main/field-drift/README.md) | [Open](https://etherealnymph.github.io/web-education/field-drift/) |
-| **Fourier Contour** / 圆上之圆 | [README](https://github.com/Etherealnymph/web-education/blob/main/fourier-contour/README.md) | [Open](https://etherealnymph.github.io/web-education/fourier-contour/) |
-| **GM/ID Studio** / GM/ID 设计工作台 | [README](https://github.com/Etherealnymph/web-education/blob/main/gm-id-studio/README.md) | [Open](https://etherealnymph.github.io/web-education/gm-id-studio/dist/GM-ID-Studio.html) |
-| **Insight Space** / 体悟集 | [README](https://github.com/Etherealnymph/web-projects/blob/main/insight-space/README.md) | [Open](https://etherealnymph.github.io/web-projects/insight-space/) |
-| **Life Guide** / 高性价比人生指南 | [README](https://github.com/Etherealnymph/web-projects/blob/main/life-guide/README.md) | [Open](https://etherealnymph.github.io/web-projects/life-guide/) |
-| **Logic Loom** / 逻辑织机 | [README](https://github.com/Etherealnymph/web-education/blob/main/logic-loom/README.md) | [Open](https://etherealnymph.github.io/web-education/logic-loom/) |
-| **Math Competition** / 大学生数学竞赛 | [README](https://github.com/Etherealnymph/web-education/blob/main/math-competition/README.md) | [Open](https://etherealnymph.github.io/web-education/math-competition/web/) |
-| **Number Sense Trainer** / 数感训练场 | [README](https://github.com/Etherealnymph/web-education/blob/main/number-sense-trainer/README.md) | [Open](https://etherealnymph.github.io/web-education/number-sense-trainer/index.html) |
-| **Semiconductor Devices** / 半导体物理与器件 | [README](https://github.com/Etherealnymph/web-education/blob/main/semiconductor-devices/README.md) | [Open](https://etherealnymph.github.io/web-education/semiconductor-devices/) |
-| **Silicon Notes** / 硅间札记 | [README](https://github.com/Etherealnymph/web-education/blob/main/silicon-notes/README.md) | [Open](https://etherealnymph.github.io/web-education/silicon-notes/) |
-| **Tidal Soundscape** / 潮汐声景 | [README](https://github.com/Etherealnymph/web-projects/blob/main/soundscape/README.md) | [Open](https://etherealnymph.github.io/web-projects/soundscape/) |
-| **SPICE RF Calculator** / TSMC RF 器件计算器 | [README](https://github.com/Etherealnymph/web-education/blob/main/spice-rf-calculator/README.md) | [Open](https://etherealnymph.github.io/web-education/spice-rf-calculator/spice-rf-calculator.html) |
-| **Stock Trading Simulator** / 股市训练场 | [README](https://github.com/Etherealnymph/web-projects/blob/main/stock-trading-simulator/README.md) | [Open](https://etherealnymph.github.io/web-projects/stock-trading-simulator/stock-trading-simulator.html) |
-| **Stock Quote API** / A 股行情后端 | [README](https://github.com/Etherealnymph/web-projects/blob/main/stock-quote-api/README.md) | — *(server-side)* |
+<a name="children"></a>
 
+## Subprojects and entry points
 
-More single-page labs, games and tools are listed in the [repository README](../README.md).
+| Project | Description | README | Entry |
+| --- | --- | --- | --- |
+| **Luo River World** | Explore the block-built riverbank and view the architecture and water from different angles. | [中文](guides/luoshen/README_cn.md) · [EN](guides/luoshen/README_en.md) | [Open](https://etherealnymph.github.io/web-games/mini-world/luoshen.html) |
+| **Vehicle Geometry Gallery** | Compare vehicle geometry from several angles using the models from the game. | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [Open](https://etherealnymph.github.io/web-games/mini-world/) |
+| **Mini World Characters** | Compare the block palettes and character settings for the traveler and soldier. | [中文](characters/README_cn.md) · [EN](characters/README_en.md) | [Open](https://etherealnymph.github.io/web-games/mini-world/) |
+| **Mini World Island Save** | Inspect the island save and compare its data with procedurally generated worlds. | [中文](worlds/README_cn.md) · [EN](worlds/README_en.md) | [Open](https://etherealnymph.github.io/web-games/mini-world/) |
+| **Mini World Creation Guides** | Read the reference material for scene building, model editing and object selection. | [中文](skills/README_cn.md) · [EN](skills/README_en.md) | [Open](https://etherealnymph.github.io/web-games/mini-world/) |
+| **Mini World Prop Models** | Inspect the example JSON files and block layouts used by the in-game model editor. | [中文](weapons/README_cn.md) · [EN](weapons/README_en.md) | [Open](https://etherealnymph.github.io/web-games/mini-world/) |
+| **Mini World · Project tools<br>`tools`** | Locate the scripts for resource preparation, builds and checks. Review input and output paths before running them. | [中文](tools/README_cn.md) · [EN](tools/README_en.md) | [Files](https://github.com/Etherealnymph/web-games/tree/main/mini-world/tools) |
+| **Mini World · World generation and exploration** | Start with terrain generation and follow islands, districts, transport and player motion. | [中文](js/README_cn.md) · [EN](js/README_en.md) | [Open](https://etherealnymph.github.io/web-games/mini-world/) |
 
-## Author
+<a name="stars"></a>
 
-**Etherealnymph**
+## ⭐ Star history & acknowledgements
 
-More projects: [web-projects](https://github.com/Etherealnymph/web-projects) · [portal](https://etherealnymph.github.io/web-projects/index.html#projects)
+If this project helped you, [⭐ Star web-games on GitHub](https://github.com/Etherealnymph/web-games).
+
+The chart and portraits below cover the main web-projects repository. [This repository’s history](https://www.star-history.com/#Etherealnymph/web-games&Date) · [Local contributors](https://github.com/Etherealnymph/web-games/graphs/contributors)
+
+<p align="center">
+  <a href="https://www.star-history.com/#Etherealnymph/web-projects&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Etherealnymph/web-projects&amp;type=Date&amp;theme=dark">
+      <img src="https://api.star-history.com/svg?repos=Etherealnymph/web-projects&amp;type=Date" width="660" alt="Star history of the main repository">
+    </picture>
+  </a>
+</p>
+
+### Thanks to the contributors
+
+<p align="center">
+  <a href="https://github.com/Etherealnymph/web-projects/graphs/contributors"><img src="https://contrib.rocks/image?repo=Etherealnymph/web-projects" alt="Guanlan contributors"></a>
+</p>
+
+[Contributors](https://github.com/Etherealnymph/web-projects/graphs/contributors) · [Report an issue](https://github.com/Etherealnymph/web-games/issues) · [Maintainer](https://github.com/Etherealnymph)
+
+<a name="license"></a>
+
+## 📄 License
+
+This directory has no blanket open-source license. Check individual file notices and ask the author before reusing material without stated terms.
+
+[↑ Back to top](#top)

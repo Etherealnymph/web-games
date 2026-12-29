@@ -13,6 +13,9 @@ Object.assign(SB,(()=>{
     varying vec3 local,normalW,toEye;
     uniform vec3 sunDir;
     uniform sampler2D grain;
+    #ifdef OCEAN
+      uniform sampler2D continents;
+    #endif
     uniform float seconds;uniform vec3 pigment;
     float field(vec3 p){
       vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -54,16 +57,18 @@ Object.assign(SB,(()=>{
         c=c*(vec3(.139,.144,.313)+vec3(.901,.848,.71)*sun)+vec3(.349,.549,.78)*rim;
       #endif
       #ifdef OCEAN
-        float land=fbm(p*3.264+4.98)+.197*fbm(p*12.1)+.057*field(p*86.);
-        vec3 plains=mix(vec3(.111,.543,.311),vec3(.859,.668,.358),smoothstep(.568,.724,land));
+        vec2 geo=vec2(.5+atan(p.x,p.z)/6.28318530718,.5-asin(clamp(p.y,-1.,1.))/3.14159265359);
+        vec3 atlas=texture2D(continents,geo).rgb;
+        float land=smoothstep(.082,.19,atlas.r);
+        vec3 plains=atlas*(.85+.35*fbm(p*27.));
         float glint=pow(max(0.,dot(n,normalize(l+v))),60.);
-        c=mix(vec3(.044,.183,.579),vec3(.192,.827,.895),smoothstep(.501,.613,land));
+        c=mix(vec3(.044,.183,.5),vec3(.111,.445,.698),fbm(p*9.));
         c+=glint*.75;
-        c=mix(c,plains,smoothstep(.607,.621,land));
-        c=mix(c,vec3(.89,.934,1.),smoothstep(.756,.941,abs(p.y)+land*.109));
+        c=mix(c,plains,land);
+        c=mix(c,vec3(.89,.934,1.),smoothstep(.94,.995,abs(p.y)+land*.036));
         float f=fbm(9.*p+vec3(seconds*.018,.41,0.)+1.869*field(p*5.37));
         float cirrus=smoothstep(.54,.747,f);
-        c=mix(c,vec3(.972,.981,1.),cirrus*.934);
+        c=mix(c,vec3(.972,.981,1.),cirrus*.66);
         c*=vec3(.104,.116,.261)+1.068*sun;
         c+=vec3(.084,.451,.969)*rim*(.821+sun*.81);
         c+=vec3(.8,.421,.12)*smoothstep(.831,.926,field(128.*p))*(1.-cirrus)*(1.-sun)*smoothstep(.611,.638,land);
@@ -117,7 +122,10 @@ Object.assign(SB,(()=>{
       saturnRing(g,sunDir);sphere.rotation.z=.361;
       g.add(glow(0xb3acff,0,0,0,4.37,.589));
     }
-    if(kind==='OCEAN')g.add(glow(0x6598ff,0,0,0,4.343,.689));
+    if(kind==='OCEAN'){
+      sphere.material.uniforms.continents={value:SB.earthGeo.globeTexture()};
+      g.add(glow(0x6598ff,0,0,0,4.343,.689));
+    }
     let flare;
     if(kind==='STELLAR'){
       g.add(glow(0xff6d21,0,0,0,9.78,1.12),glow(0xffb53d,0,0,0,5.881,1.55));

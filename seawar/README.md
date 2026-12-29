@@ -1,5 +1,7 @@
 # 怒海争锋（SEAWAR）
 
+[简体中文](README_cn.md) · [English](README_en.md) · [打开网站 / Open website](https://etherealnymph.github.io/web-games/seawar/)
+
 ## 项目定位
 
 纯前端单文件 Canvas 即时策略海战，不需要安装依赖或启动后端。当前海图包含 48 座岛屿，游戏目标是控制至少 65% 的海域，或者消灭所有敌对势力。
@@ -85,3 +87,12 @@ node .\harness\harness.js .\index.html "autotest=1&steps=1800&seed=4242&diff=1" 
 ## 存档说明
 
 存档键名为 `seawar-profile-v1`，只保存胜场、星章和已解锁成就，不保存正在进行的战局。清空该键即可重置战役档案。
+
+<a name="children"></a>
+
+## 子项目与独立入口
+
+| 项目 | 用途 | README | 入口 |
+| --- | --- | --- | --- |
+| **Seawar · 验证与回归<br>`tests`** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/seawar/tests) |
+| **Seawar · 验证与回归** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](harness/README_cn.md) · [EN](harness/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/seawar/harness) |

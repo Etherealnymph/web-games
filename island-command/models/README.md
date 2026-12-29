@@ -20,3 +20,11 @@ node check.cjs
 ```
 
 [Three.js license](./vendor/three-LICENSE.txt)
+
+<a name="children"></a>
+
+## 子项目与独立入口
+
+| 项目 | 用途 | README | 入口 |
+| --- | --- | --- | --- |
+| **群岛前线 · 模型构建<br>`models/src`** | 查看 GLB 模型构建和清单生成所用的脚本。 | [中文](src/README_cn.md) · [EN](src/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/island-command/models/src) |

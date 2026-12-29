@@ -1,0 +1,13 @@
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}body{font:15px "Segoe UI","Microsoft YaHei",sans-serif;background:#091523;color:#f6fbff;display:flex;flex-direction:column;--surface:#132234;--edge:#36465b;--chip:#263548;--accent:#79e8ec;color-scheme:dark}
+body[data-theme=light]{color-scheme:light;--surface:#f7fafc;--edge:#ced9e4;--chip:#e5edf4;--accent:#12626b;color:#13253a}
+header{background:var(--surface);padding:max(5px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 5px max(12px,env(safe-area-inset-left));gap:8px;display:flex;align-items:center;border-bottom:1px solid var(--edge)}
+header b{white-space:nowrap;font-size:17px}header output{margin:0 auto 0 6px;font-size:13px;white-space:nowrap;color:var(--accent)}
+a,button,select{font:inherit;cursor:pointer;color:inherit}
+header a,header button,#cover button,#cover select{display:inline-block;line-height:1.4;font-size:14px;background:var(--chip);border-radius:8px;min-height:38px;padding:8px 13px;text-decoration:none;border:1px solid var(--edge)}
+main{flex:1;min-height:0}#cover{position:fixed;inset:0;background:#051121ab;display:grid;z-index:4;place-items:center}#cover[hidden]{display:none}
+#cover section{width:min(440px,94vw);border-radius:16px;border:1px solid var(--edge);padding:24px;background:var(--surface);max-height:94%;overflow:auto;outline:none}
+#cover h2{margin:0 0 18px}#cover p{line-height:1.75}#cover a{color:var(--accent)}
+#cover label{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:14px 0}
+#cover footer{display:flex;gap:9px;margin-top:14px}#cover footer button{flex:1}#cover footer button:last-child{color:white;background:#196575}
+#cover input[type=range]{width:55%}#cover small{display:block;line-height:1.7}
+@media(max-width:570px){header{gap:5px;padding-inline:6px}header b{font-size:14px}header output{font-size:11px;margin-left:3px}header a,header button{min-height:35px;font-size:13px;padding:7px 8px}header a span{display:none}header a{font-size:18px;padding:3px 10px}}

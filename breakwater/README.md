@@ -1,5 +1,7 @@
 # 潮汐战线 · Breakwater
 
+[简体中文](README_cn.md) · [English](README_en.md) · [打开网站 / Open website](https://etherealnymph.github.io/web-games/breakwater/)
+
 [直接进入](index.html) · [三段突破](index.html#push) · [战术地图](assets/map.jpg) · [版本记录](release.js)
 
 在 1944 年背景的虚构战区内争夺五个据点。这是独立设计的网页射击游戏，使用自制场景、载具、人物、规则和界面。插画用于部署页，实战画面由 WebGL 实时绘制。
@@ -95,3 +97,11 @@ npm run lan
 `battle.js` 负责战斗与地形碰撞，`wire.js` 定义同步数据，`server.cjs` 负责房间。近景步兵骨骼动作在 `platoon.js`，路边植被在 `verges.js`。模型、地形、粒子与镜头分别在 `models.js`、`landscape.js`、`effects.js` 与 `view.js`。本地 Three.js 许可见 [THREE-LICENSE.txt](assets/THREE-LICENSE.txt)。
 
 在已安装依赖的项目目录运行 `npm test`。规则测试覆盖三张地图、200 个单位、载具、登陆和空降、破坏与重生。房间测试以 50 个 WebSocket 客户端验证席位、超员拒绝和离线补位。安装 Python Playwright 与 Chromium 后运行 `python tests/browser.py`，可用两个浏览器页面验证同一对局。连接测试不等同于 50 台真机的网络压测。
+
+<a name="children"></a>
+
+## 子项目与独立入口
+
+| 项目 | 用途 | README | 入口 |
+| --- | --- | --- | --- |
+| **Breakwater · 验证与回归<br>`tests`** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/breakwater/tests) |

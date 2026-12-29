@@ -9,7 +9,7 @@
     return 0;
   }
   function check(app,version) {
-    if (!names.includes(app) || !/^\d+\.\d+\.\d+$/.test(version)) return;
+    if (!names.includes(app)) return;
     if (window.parent !== window && /\/extra\/(starbloom|field-drift)\//.test(location.pathname)) {
       parent.postMessage('pocket:check-updates', location.origin==='null'?'*':location.origin);
       return;
@@ -50,35 +50,33 @@
     dialog.addEventListener('close',close,{once:true});
     document.body.appendChild(dialog);
     if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
-    const online=/^https?:$/.test(location.protocol);
-    const path=app==='PocketArcade'||app==='OrbitPix'?'../../':'../';
-    const base=online?new URL(path,location.href):new URL(project);
-    const manifest=new URL('portal/updates/'+app+'.json',base);
+    const valid=v=>typeof v==='string'&&/^\d{1,7}\.\d{1,7}\.\d{1,7}$/.test(v);
+    if(!valid(version)){
+      title.textContent='版本信息待确认';body.textContent='当前版本尚未配置，暂时无法比较版本。';return;
+    }
+    const manifest=new URL('portal/updates/'+app+'.json',project);
     timer=setTimeout(()=>ctrl.abort(),12000);
     fetch(manifest.href,{credentials:'omit',cache:'no-store',redirect:'error',signal:ctrl.signal})
       .then(r=>{if(!r.ok)throw Error('unavailable');return r.json()})
       .then(doc=>{
         if(!dialog.isConnected)return;
         const v=doc.web?.version;
-        if (doc.schema!==1 || doc.app!==app || typeof v!=='string' || !/^\d+\.\d+\.\d+$/.test(v)) throw Error('invalid');
+        const date=doc.published;
+        if(doc.schema!==1||doc.app!==app||!valid(v)||typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||
+          new Date(date).toISOString().slice(0,10)!==date||doc.notes!=null&&typeof doc.notes!=='string')throw Error('invalid');
         if (cmp(v,version)<=0) {
-          title.textContent='暂无新版本';
-          body.textContent='发布版本 '+v+'。当前页面可以继续使用。';
+          title.textContent='已是最新版本';
+          body.textContent='官方发布版本 '+v+' · '+date;
         } else {
           title.textContent='发现新版本 '+v;
-          body.textContent=String(doc.notes||'').slice(0,360)+'\n请先保存正在编辑的内容。更新会重新载入网页。';
-          if (online) add('刷新到新版',()=>{
-            const url=new URL(location.href);
-            url.searchParams.set('release',v);
-            location.replace(url.href);
-          },true);
-          else add('打开下载中心',()=>window.open(project+'portal/downloads.html','_blank','noopener,noreferrer'),true);
+          body.textContent='发布于 '+date+'\n'+(doc.notes||'').slice(0,600)+'\n将在新标签页打开官方发布页，当前游戏将保留。';
+          add('前往更新',()=>window.open(project+'portal/downloads.html','_blank','noopener,noreferrer'),true);
         }
       })
       .catch(()=>{
         if(!dialog.isConnected)return;
         title.textContent='暂时无法检查更新';
-        body.textContent=online?'网络不可用或发布清单尚未上线。当前页面可以继续使用。':'本地文件无法读取发布清单时，可以在下载中心查看新版。';
+        body.textContent=ctrl.signal.aborted?'连接超时，请检查网络后重试。':'网络不可用或发布信息无效，请稍后重试。';
         add('重试',()=>check(app,version),true);
       }).finally(()=>clearTimeout(timer));
   }

@@ -1,5 +1,7 @@
 # Cellarium · 生命游戏
 
+[简体中文](README_cn.md) · [English](README_en.md) · [打开网站 / Open website](https://etherealnymph.github.io/web-games/cellarium/)
+
 用浏览器打开 [Cellarium.html](Cellarium.html) 即可离线游玩。单文件版可以单独复制。开发时打开 [index.html](index.html)，并保留同目录下的脚本、样式和图标。
 
 ## 第一次玩
@@ -70,3 +72,13 @@ python tests/browser.py --portable
 ## 规则与图案资料
 
 经典规则以 [LifeWiki 的类生命规则表](https://conwaylife.com/wiki/List_of_Life-like_cellular_automata) 为参考。可分别查阅[滑翔机](https://conwaylife.com/wiki/Glider)、[脉冲星](https://conwaylife.com/wiki/Pulsar)、[高斯帕滑翔机枪](https://conwaylife.com/wiki/Gosper_glider_gun)和[高等生命复制子](https://conwaylife.com/wiki/HighLife)的结构与周期。图案交换格式参考 [RLE 说明](https://conwaylife.com/wiki/Run%20Length%20Encoded)。极光蝶为本作手绘的对称细胞阵列。
+
+<a name="children"></a>
+
+## 子项目与独立入口
+
+| 项目 | 用途 | README | 入口 |
+| --- | --- | --- | --- |
+| **生命游戏 · 单文件版** | 单独保存 HTML 即可离线观察细胞图案和规则演化。 | [中文](guides/portable/README_cn.md) · [EN](guides/portable/README_en.md) | [打开](https://etherealnymph.github.io/web-games/cellarium/Cellarium.html) |
+| **Cellarium · 验证与回归<br>`tests`** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/cellarium/tests) |
+| **Cellarium · 工程工具<br>`tools`** | 根据脚本名称找到资源准备、构建与检查入口。运行前核对输入文件和输出目录。 | [中文](tools/README_cn.md) · [EN](tools/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/cellarium/tools) |

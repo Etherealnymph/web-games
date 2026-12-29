@@ -1,5 +1,9 @@
 # Skills
 
+<p align="center">
+  <a href="README_cn.md"><img src="../../.github/readme/cn-off.svg" alt="简体中文"></a> &nbsp; <a href="README_en.md"><img src="../../.github/readme/en-off.svg" alt="English"></a>
+</p>
+
 这些技能文档同时会作为大模型系统提示词（`skills/world-build.md` 在游戏启动时载入）。
 
 - [world-build.md](world-build.md) — 把自然语言需求翻译成方块建造指令（fill / ring / tree / lamp / clear）。

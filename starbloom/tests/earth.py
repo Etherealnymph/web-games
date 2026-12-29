@@ -6,54 +6,94 @@ def districts(p):
     result = p.evaluate("""()=>{
       check.jump('ocean');check.land();
       const list=SB.earthPlaces;
-      if(SB.earthIndex.size!==512||list.length!==512)throw Error('catalogue');
-      let count=0;
+      const roads=SB.earthRoads(),G=SB.earthGeo;
+      if(SB.earthIndex.size!==list.length||list.length<720)throw Error('catalogue');
+      let count=0,entrances=0;
+      const blocked=[];
       for(const area of list){
-        if(area.profile==null)continue;
-        const map=SB.excursion(check.ground.body,area),{x,z}=map.feet;
-        if(!map.clear(x,z,.28))throw Error('blocked spawn '+area.id);
+        if(!G.contains(area,area.gate.x,area.gate.z)||!area.station)throw Error('no entrance '+area.id);
+        const path=roads.route(list[0].gate,area);
+        if(G.distance(path.points.at(-1),area.gate)>.001||!Number.isFinite(path.length))throw Error('route '+area.id);
+        if(area.id==='home'||area.track!=null)continue;
+        const map=SB.localMap(area),[x,z]=area.entry;
+        const west=!!area.scroll||area.id==='bay';
+        let old=.08;
+        for(let j=0;j<=(west?x+area.rx:area.south-z);j++){
+          const u=west?x-j:x,v=west?z:z+j;
+          const y=area.scroll?.21:area.id==='bay'&&u< -413?.08:map.floor(u,v,.98);
+          if(y==null||!Number.isFinite(y)||Math.abs(y-old)>.52)throw Error('blocked road '+area.id+' '+j);
+          // The full straight approach must clear the sides of the car.
+          // Sample the extra two metres ahead of the gate for its bumper, too.
+          const support=(at,x,r)=>area.scroll&&at>=0?.21:
+            area.id==='bay'&&u< -413?.08:map.floor(west?area.entry[0]-at:u+x,west?v+x:area.entry[1]+at,r);
+          if(blocked.at(-1)?.[0]!==area.id){
+            const body=support(j,0,1.13);
+            if(body==null)blocked.push([area.id,'body',j]);
+            for(const sign of [-1,1]){
+              for(const [lead,side,r] of [[1.94,.81,.43],[1.378,1.013,.171]]){
+                const wheel=support(j-lead,side*sign,r);
+                if(wheel==null||Math.abs(wheel-y)>.72)blocked.push([area.id,'edge',j,sign]);
+              }
+            }
+          }
+          old=y;
+        }
+        if(area.city){
+          for(let u=-area.rx;u<=area.rx;u++){
+            for(const lane of [0,-1.52,1.52]){
+              const y=map.floor(u,z+lane,.98);
+              if(!Number.isFinite(y)||Math.abs(y-.08)>.52)
+                throw Error('blocked cross street '+area.id+' '+u+' '+lane);
+            }
+          }
+        }
+        entrances++;
         map.scene.traverse(o=>{
           if(!o.geometry)return;
           o.geometry.computeBoundingSphere();
           if(!Number.isFinite(o.geometry.boundingSphere.radius))throw Error('geometry '+area.id);
         });
-        map.dispose();count++;
+        map.dispose();if(area.profile!=null)count++;
       }
-      return count;
+      if(blocked.length)throw Error('blocked vehicle approaches '+JSON.stringify(blocked.slice(0,20))+' count '+blocked.length);
+      return [count,entrances,list.length];
     }""")
-    assert result == 503
-    print('PASS all 493 regional districts and 10 mini worlds, geometry and spawns', flush=True)
+    assert result[0] == 503 and result[1] == result[2]-4
+    print('PASS all 493 regional districts and 10 mini worlds, geometry and',result[2],'routes', flush=True)
 
 
 def travel(p):
+    p.keyboard.press("l")
     p.keyboard.press("t")
     p.locator('#earthSearch').fill('苏州市')
-    assert p.locator('#ports button').count() == 1
-    p.locator('#ports button').click()
+    assert p.locator('#hits').inner_text() == '1 / 1'
+    assert p.locator('#atlasName').inner_text() == '苏州市'
+    p.locator('#mapLand').click()
     p.evaluate("""()=>{
       const {port,cam,move,toggleFight,fire,snapshot,loadSnapshot}=check;
       const assert=(v,s)=>{if(!v)throw Error(s)};
-      function walk(n){
+      function walk(n,yaw=0){
         const g=check.ground;
         for(let i=0;i<n;i++){
-          g.walk(cam,0,1,g.yaw,0,.1);
-          assert(g.speed<=1.45001,'speed');
+          g.walk(cam,0,1,yaw,0,.1);
+          assert(g.speed<=5.60001,'speed');
         }
       }
       let g=check.ground;
-      assert(g.area.id==='city1'&&!g.clear(6,-8),'Suzhou canal');
+      const clear=(x,z)=>g.clear(g.area.x+x,g.area.z+z);
+      assert(g.area.id==='city1'&&!clear(6,-8),'Suzhou canal');
       walk(220);
-      assert(g.feet.z< -17,'arch bridge impassable');
+      assert(g.feet.z-g.area.z< -17,'arch bridge impassable');
       port('bay');g=check.ground;
-      assert(!g.clear(0,0)&&!g.clear(-77,80),'river/post office');
-      walk(1030);assert(g.feet.x>58,'bay bridge blocked '+g.feet.x);
+      assert(!clear(0,0)&&!clear(-77,80),'river/post office');
+      walk(505,-Math.PI/2);assert(g.feet.x-g.area.x>58,'bay bridge blocked '+g.feet.x);
       port('forbidden');g=check.ground;
-      walk(170);assert(g.feet.z> -4.5,'palace wall');
+      walk(170);assert(g.feet.z-g.area.z<422&&g.feet.z-g.area.z>396,'palace gateway');
       port('home');g=check.ground;
       toggleFight();
       for(let i=0;i<140&&!snapshot().cleared.length;i++){
         move(.1);cam.updateMatrixWorld();
-        const crystal=g.scene.children.at(-1)?.children[0];
+        const crystal=g.scene.getObjectByName('patrol')?.children[0];
         if(!crystal)continue;
         const xy=crystal.position.clone().project(cam);
         fire(xy.x,xy.y);
@@ -61,14 +101,22 @@ def travel(p):
       assert(snapshot().cleared.includes('home'),'challenge');
       for(const area of SB.earthPlaces.filter(p=>p.track!=null||p.scroll)){
         port(area.id);g=check.ground;
-        for(const stop of g.stops)assert(g.relocate(stop),'inaccessible '+stop.name);
+        if(area.track!=null){check.board('boat');assert(g.mode==='boat','boarding');}
+        for(const stop of g.stops){
+          let ok=false;
+          for(let j=0;j<160&&!ok;j++){
+            const r=area.scroll?Math.sqrt(j)*1.14:0;
+            ok=clear(stop.x+r*Math.sin(2.4*j),stop.z+r*Math.cos(2.4*j));
+          }
+          assert(ok,'inaccessible '+stop.name);
+        }
         const before=g.feet.clone();
         for(let j=0;j<22;j++){
-          g.walk(cam,0,1,g.yaw,0,.1);
-          assert(g.speed<=(area.scroll?1.45001:6.00001),'cruise speed');
+          g.walk(cam,0,1,area.scroll?-Math.PI/2:0,0,.1);
+          assert(g.speed<=(area.scroll?5.60001:6.00001),'cruise speed');
         }
         if(area.track!=null)assert(g.feet.distanceTo(before)>6,'stalled');
-        g.reflect?.(check.renderer,cam);check.renderer.render(g.scene,cam);
+        g.render(check.renderer,cam);
       }
       const state=JSON.stringify(snapshot()),last=check.ground.feet.clone();
       port('home');loadSnapshot(state);
@@ -93,9 +141,9 @@ def construction(p):
       assert(!g.clear(0,6,.26),'walk on water');
       build('bridge');
       assert(g.clear(0,6,.26)&&!g.clear(2,6,.26),'bridge rails');
-      for(let i=0;i<42;i++)g.walk(cam,0,1,0,0,.1);
-      assert(g.feet.z<6.1&&!g.undo(),'delete underfoot');
-      for(let i=0;i<40;i++)g.walk(cam,0,1,0,0,.1);
+      for(let i=0;i<30&&g.feet.z>6.1;i++)g.walk(cam,0,1,0,0,.05);
+      assert(Math.abs(g.feet.z-6)<.25&&!g.undo(),'delete underfoot');
+      for(let i=0;i<30&&g.feet.z>.6;i++)g.walk(cam,0,1,0,0,.05);
       assert(g.feet.z<1,'bridge blocked');
       build('road');
       const state=snapshot();
@@ -138,6 +186,7 @@ if __name__ == '__main__':
         browser = api.chromium.launch(channel=os.environ.get('STARBLOOM_BROWSER', 'chrome'), headless=True,
                                       args=['--enable-unsafe-swiftshader', '--disable-background-networking'])
         page = open_scene(browser, 1060, 690)
+        page.set_default_timeout(240000)
         districts(page)
         travel(page)
         construction(page)

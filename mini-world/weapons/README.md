@@ -1,5 +1,9 @@
 # 武器模型
 
+<p align="center">
+  <a href="README_cn.md"><img src="../../.github/readme/cn-off.svg" alt="简体中文"></a> &nbsp; <a href="README_en.md"><img src="../../.github/readme/en-off.svg" alt="English"></a>
+</p>
+
 内置武器定义在 `js/data.js` 的 `MW.WEAPONS`。这里放可直接导入模型工坊的示例：
 
 - `ak47.weapon.json` — AK-47 突击步枪

@@ -8,15 +8,73 @@ Object.assign(SB,(()=>{
       const y=world.floorAt(x,z);
       return world.blocked(x,z,r,y)?null:y;
     }
-    return {scene,stops:town.landmarks.map(p=>({...p,
+    // The original harbour is 4.56 m below the river outside. Connect
+    // both ends with a short sloping water surface using its own shader.
+    const ocean=scene.children.find(m=>m.isMesh&&m.geometry.parameters?.width===3200);
+    if(ocean){
+      const geo=new T.PlaneGeometry(108,790,1,158),points=geo.attributes.position;
+      for(let i=0;i<points.count;i++)points.setZ(i,SB.bayLevel(-points.getY(i))+4.85);
+      geo.computeVertexNormals();ocean.geometry.dispose();ocean.geometry=geo;
+    }
+    const waterAt=(x,z,under)=>Math.abs(x)<52&&(Math.abs(z-town.bridge)>10||
+      under&&Math.abs(Math.abs(x)-31)>2.95);
+    return {scene,waterAt,stops:town.landmarks.map(p=>({...p,
       name:p.id==='spire'?'云台塔下':p.name,
       yaw:({post:2.04,garden:1.05,bridge:-Math.PI/2,spire:-Math.PI/2})[p.id],
       pitch:p.id==='spire'?.62:0})),spawn:[town.spawn.x,town.spawn.z],yaw:town.spawn.yaw,floor,
       update:(t,cam)=>world.update(t,cam,false),dispose:()=>SB.disposeScene(scene)};
   }
+  // The original mountain silhouettes, riverbanks and water were built to fill the
+  // entire horizon. Taper the outer slopes and cut a pass for the western road.
+  function fitScroll(scene,config){
+    const {x,z}=ink.boundsFor(config),w=x+20,h=z+26;
+    const leaves=new Map();
+    scene.traverse(m=>{
+      const g=m.geometry;
+      if(!g)return;
+      if(m.isInstancedMesh){
+        // Foliage made up most of the original scroll's triangles at driving distance.
+        if(g.type==='SphereGeometry'&&m.count>600&&g.parameters.widthSegments>7){
+          if(!leaves.has(g))leaves.set(g,new T.SphereGeometry(1,7,5));
+          m.geometry=leaves.get(g);
+        }
+        return;
+      }
+      if(g.type==='PlaneGeometry'&&g.parameters.height>1000){
+        if(g.parameters.width>1000)m.scale.set(2*w/g.parameters.width,2*h/g.parameters.height,1);
+        else{
+          const pos=g.attributes.position;
+          for(let j=0;j<pos.count;j++)pos.setY(j,clamp(pos.getY(j),-h,h));
+        }
+      }
+      if(g.type!=='BufferGeometry')return;
+      g.computeBoundingBox();
+      const box=g.boundingBox,pos=g.attributes.position;
+      if(box.min.z>-h&&box.max.z<h&&box.min.x>-w&&box.max.x<w)return;
+      for(let j=0;j<pos.count;j++){
+        const u=pos.getX(j),v=pos.getZ(j);
+        pos.setX(j,clamp(u,-w,w));pos.setZ(j,clamp(v,-h,h));
+      }
+      g.computeBoundingBox();g.computeBoundingSphere();g.computeVertexNormals();
+    });
+    return ()=>leaves.forEach(geo=>geo.dispose());
+  }
   function painting(config){
     const world=ink.buildScroll(config,notesByRiver(config,ink.riverCenter,ink.riverWidth));
     world.boat.visible=false;world.light(0);
+    const release=fitScroll(world.scene,config),place=SB.earthIndex.get(config.id);
+    const rail=new SB.models.Rail(config,world),track=rail.route;
+    rail.show(true);
+    // Route samples are the original eye positions. The carriage rides 1.63 m below them.
+    const curve={getPointAt(u){
+      const {point}=track.sample(track.driver.timeAt(u*track.length));
+      point.y-=1.63;return point;
+    }};
+    const points=[],steps=Math.ceil(track.length/3);
+    for(let j=0;j<=steps;j++){
+      const v=curve.getPointAt((j%steps)/steps);
+      points.push({x:place.x+v.x,z:place.z+v.z});
+    }
     world.scene.traverse(m=>{if(m.isLight)m.intensity/=Math.PI;});
     const bound=ink.boundsFor(config),z0=config.crossing,x0=ink.riverCenter(config,z0);
     function floor(x,z,r){
@@ -24,19 +82,34 @@ Object.assign(SB,(()=>{
       const y=ink.groundAt(config,x,z);
       if(y===null)return null;
       const onBridge=ink.bridgeY(config,x,z)!==null;
-      if(onBridge&&Math.abs(z-z0)>3.35-r)return null;
+      if(onBridge&&Math.abs(z-z0)>(config.id==='luoshen'?1.52:3.35)-r)return null;
       if(!onBridge&&Math.abs(x-ink.riverCenter(config,z))<ink.riverWidth(config,z)+r)return null;
-      if(world.hills.some(h=>((x-h.x)/(h.rx*1.37+r))**2+((z-h.z)/(h.rz*1.37+r))**2<1))return null;
+      const pass=x<0&&Math.abs(z-z0)<6-r;
+      if(!pass&&!onBridge&&config.id!=='qingming'){
+        const h=world.terrain;
+        if(Math.hypot(h(x-.33,z)-h(x+.33,z),h(x,z-.33)-h(x,z+.33))>.58)return null;
+      }
       if(world.solids.some(o=>y<o.h&&Math.abs(o.x-x)<o.w/2+r&&Math.abs(o.z-z)<o.d/2+r))return null;
       return world.pedestrianBlocked(x,y,z,r)?null:y;
     }
-    const stops=(world.guide.length?world.guide:world.spots).map(p=>{
-      const side=Math.sign(p.x-ink.riverCenter(config,p.z));
-      const yaw=p.id==='bridge'?-Math.PI/2:world.guide.length?side*.82:Math.atan2(-side*7,4);
-      return {...p,yaw};
+    const stops=rail.stops.map(q=>{
+      const [x,z,u,v,pitch]=q.pose;
+      return {id:q.id,name:q.name,x,z,yaw:Math.atan2(x-u,z-v),pitch,s:track.driver.distance(q.t)};
     });
-    return {scene:world.scene,stops,spawn:[x0-ink.riverWidth(config,z0)*.78,z0],yaw:-Math.PI/2,floor,
-      update(t,cam,feet){cam.updateMatrixWorld();world.animate(t,false,null,cam.position,feet,cam);},dispose:world.dispose};
+    const ride={length:track.length,curve,points,stops,rail};
+    const waterAt=(x,z,under)=>{
+      const d=Math.abs(x-ink.riverCenter(config,z)),gap=ink.riverWidth(config,z)-d;
+      if(gap<1.2)return false;
+      const bridge=ink.bridgeY(config,x,z);
+      return bridge==null||under&&bridge>1.84;
+    };
+    return {scene:world.scene,stops,ride,waterAt,rooms:world.rooms,docks:world.docks,ferry:world.boat,
+      spawn:[x0-ink.riverWidth(config,z0)*.78,z0],yaw:-Math.PI/2,floor,
+      update(t,cam,feet){
+        cam.updateMatrixWorld();
+        world.animate(t,false,world.boat.visible?world.boat:null,cam.position,feet,cam);
+      },
+      dispose(){release();world.dispose();}};
   }
 
   // The shore, bridge, shader inputs and boat all use Tide Rush's metre coordinates.
@@ -56,11 +129,57 @@ Object.assign(SB,(()=>{
     const reflection=new T.WebGLRenderTarget(480,270);
     u.reflection.value=reflection.texture;
     const floor=(x,z,r)=>z>0||z< -path.length||Math.abs(x-path.center(-z))>path.width(-z)-11-r?null:0;
-    let throttle=0;
+    let throttle=0,race=null,props=null,jetTime=0;
+    const racers=[];
+    // Construct the other hulls once, only when a race is requested.
+    function begin(at){
+      if(!props){
+        props=Tide.courseProps(path,world);
+        for(const [i,color] of [0x76e4d3,0x3780ff,0xffc13b,0xcf6bff,0xe44f3d].entries()){
+          const other=Tide.boat(u,color,['38','19','65','34','11'][i],false),foam=Tide.wake(u,false);
+          racers.push({other,foam});scene.add(other.root,foam.root);
+        }
+      }
+      race=SB.games.Tide.start(path);throttle=jetTime=0;
+      const offset=clamp(at,0,path.length-1);
+      // Landing halfway up the fjord starts a sprint from that spot.
+      for(const b of [race.player,...race.rivals])b.s+=offset;
+      race.gate=path.gates.filter(a=>a.s<offset).length;
+      race.nextRamp=path.ramps.filter(a=>a.s<offset).length;
+      race.start=offset;race.first=race.gate;
+    }
+    function stop(){
+      race=null;throttle=jetTime=0;props?.update(0,false,0);
+      racers.forEach(({other,foam})=>{other.root.visible=foam.root.visible=false;});
+    }
+    function paintRacer(b,body,spray,time,lift=0){
+      const angle=-Math.atan(path.slope(b.s)+b.side/Math.max(b.speed,17));
+      body.root.position.set(path.center(b.s)+b.x,b.h+lift+.05+Math.sin(time*3.7)*.05,-b.s);
+      body.root.rotation.set(.024+.001*b.speed+(b.h>.1?b.up*.018:0)+lift*.062,angle,
+        b.roll+(b.spin||0)+.025*Math.cos(time*2.3),'YXZ');
+      for(const jet of body.jets){
+        jet.visible=!!b.boost;jet.scale.y=1.2+Math.sin(time*34)*.33;
+      }
+      spray.root.position.set(body.root.position.x,0,-b.s);spray.root.rotation.y=angle;
+      spray.root.visible=b.speed>1&&b.h<1.83&&lift<1.1;
+      spray.uniforms.speed.value=Math.min(1,b.speed/24);
+      spray.uniforms.bend.value=b.side*.041;spray.uniforms.power.value=b.boost?1:0;
+    }
     const direction=new V();
-    function steer(feet,turn,fly,dt){
+    function steer(feet,turn,fly,dt,boost,brake){
+      if(race){
+        let time=dt;
+        while(time>0&&!race.done){
+          const h=Math.min(time,1/90);time-=h;
+          SB.games.Tide.step(race,{steer:turn,gas:fly>0,boost:boost||jetTime>0,brake:brake||fly<-.3},h);
+          jetTime=Math.max(0,jetTime-h);
+        }
+        const b=race.player;
+        feet.set(path.center(b.s)+b.x,b.h,-b.s);
+        return;
+      }
       throttle=Tide.damp(throttle,clamp(fly,-.45,1)*6,2.6,dt);
-      direction.set(-path.slope(-feet.z)*throttle+3*turn,0,throttle).clampLength(0,6);
+      direction.set(path.slope(-feet.z)*throttle+3*turn,0,-throttle).clampLength(0,6);
       const z=clamp(feet.z+direction.z*dt,-path.length,0);
       const width=path.width(-z)-11.5,center=path.center(-z);
       const x=clamp(feet.x+direction.x*dt,center-width,center+width);
@@ -70,6 +189,24 @@ Object.assign(SB,(()=>{
     function update(t,cam,feet,yaw,pitch,speed){
       const {x,z}=feet,s=-z,a=-Math.atan(path.slope(s));
       u.time.value=t;world.update(s,t);sea.position.set(path.center(s),0,z);
+      if(race){
+        const b=race.player,ramp=path.ramps[race.nextRamp];
+        const lift=ramp&&ramp.s-s<12&&ramp.s>=s&&Math.abs(b.x-ramp.x)<ramp.r?(12+s-ramp.s)*.16:0;
+        props.update(s,true,race.gate);
+        paintRacer(b,boat,wake,t,lift);
+        u.hull.value.copy(boat.root.position);
+        for(const [i,{other,foam}] of racers.entries()){
+          const r=race.rivals[i];
+          other.root.visible=foam.root.visible=!r.finish&&r.s>s-26&&r.s<s+350;
+          if(other.root.visible)paintRacer(r,other,foam,t+i);
+        }
+        const dir=(path.center(s+31)-path.center(s-3))/34+b.side*.006;
+        const offset=12.6+Math.max(0,1-cam.aspect/1.32)*5;
+        cam.rotation.set(-.208+b.h*.009+pitch*.62,-Math.atan(dir)+yaw,b.roll*.13,'YXZ');
+        cam.position.set(0,3,offset).applyQuaternion(cam.quaternion).add(feet);
+        cam.position.y=Math.max(3,cam.position.y-b.h*.32);
+        return;
+      }
       boat.root.position.set(x,.05+Math.sin(t*2.1)*.059,z);
       boat.root.rotation.set(Math.sin(t*2)*.011,a,Math.cos(t*1.8)*.018,'YXZ');
       u.hull.value.copy(boat.root.position);
@@ -91,55 +228,35 @@ Object.assign(SB,(()=>{
     }
     const stops=[['启航点',0],['悬索桥',585],['峡湾中段',path.length*.5],['终点海湾',path.length-75]]
       .map(([name,s])=>({name,x:path.center(s),z:-s}));
-    return {scene,stops,floor,steer,brake(){throttle=0;},spawn:[path.center(585),-585],update,reflect,
+    return {scene,stops,floor,steer,boat:boat.root,wake:wake.root,brake:stop,begin,boost(){jetTime=1.8;},get race(){return race;},spawn:[path.center(585),-585],update,reflect,
       dispose(){
         world.dispose();reflection.dispose();u.shore.value.dispose();u.grain.value.dispose();
         SB.disposeScene(scene);
       }};
   }
-  function excursion(body,area){
-    const map=area.scroll?painting(area.scroll):area.id==='bay'?bay():
-      area.track!=null?cruise(area.track):SB.district(area);
-    const feet=new V(map.spawn[0],0,map.spawn[1]),step=new V(),before=new V();
-    const clear=(x,z,r=.28)=>map.floor(x,z,r)!==null;
-    let speed=0,time=0;
-    const above=(x,z)=>map.floor(x,z,.22);
-    function restore([x,,z]){
-      if(!clear(x,z))return false;
-      feet.set(x,above(x,z)??0,z);return true;
-    }
-    function relocate(stop){
-      if(!stop)return false;
-      map.brake?.();
-      for(let i=0;i<128;i++){
-        const r=map.steer?0:Math.sqrt(i)*1.12;
-        if(restore([stop.x+Math.sin(i*2.4)*r,0,stop.z+Math.cos(i*2.4)*r]))return true;
+  // Work on a detached scene. No half-built geometry or collision grid is
+  // visible to the traveller, even when they turn away during construction.
+  function stageMap(area){
+    const scene=new T.Scene();
+    const build=area.zone?SB.zoneSections:area.campus?SB.campusSections:
+      area.precinct?SB.precinctSections:area.yards?SB.mistSections:area.monument?SB.sightSections:area.kind?SB.terminalSections:SB.districtSections;
+    const sections=build(area,scene);
+    let map;
+    function advance(deadline=Infinity){
+      while(!map&&(deadline===Infinity||performance.now()<deadline)){
+        const part=sections.next();
+        if(part.done)map=part.value;
       }
-      return false;
+      return map;
     }
-    // Search outward for an open starting point if a pedestrian occupies the entrance.
-    for(let i=0;i<180;i++){
-      const r=i*.08;
-      if(restore([map.spawn[0]+Math.sin(i*2.4)*r,0,map.spawn[1]+Math.cos(i*2.4)*r]))break;
-    }
-    function walk(cam,turn,fly,yaw,pitch,dt){
-      time+=dt;before.copy(feet);
-      if(map.steer)map.steer(feet,turn,fly,dt);
-      else{
-        step.set(turn,0,-fly).clampLength(0,1).multiplyScalar(1.45*dt).applyAxisAngle(T.Object3D.DEFAULT_UP,yaw);
-        for(const axis of ['x','z']){
-          const old=feet[axis];feet[axis]+=step[axis];
-          const y=map.floor(feet.x,feet.z,.28);
-          if(y===null||Math.abs(y-feet.y)>.32)feet[axis]=old;
-          else feet.y=y;
-        }
-        cam.position.copy(feet);cam.position.y+=1.66;cam.rotation.set(pitch,yaw,0,'YXZ');
-      }
-      speed=dt?Math.hypot(feet.x-before.x,feet.z-before.z)/dt:0;
-      map.update?.(time,cam,feet,yaw,pitch,speed);
-    }
-    return {body,scene:map.scene,area,feet,walk,restore,above,clear,stops:map.stops,relocate,dispose:map.dispose,
-      yaw:map.yaw||0,reflect:map.reflect,get speed(){return speed;}};
+    return {advance,drop(){
+      if(map)map.dispose();
+      else{sections.return();SB.disposeScene(scene);}
+    }};
   }
-  return {excursion};
+  function localMap(area){
+    return area.scroll?painting(area.scroll):area.id==='bay'?bay():
+      area.track!=null?cruise(area.track):stageMap(area).advance();
+  }
+  return {localMap,stageMap};
 })());

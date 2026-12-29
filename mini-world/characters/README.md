@@ -1,5 +1,9 @@
 # 人物模型
 
+<p align="center">
+  <a href="README_cn.md"><img src="../../.github/readme/cn-off.svg" alt="简体中文"></a> &nbsp; <a href="README_en.md"><img src="../../.github/readme/en-off.svg" alt="English"></a>
+</p>
+
 人物由方块组件构成，可通过调色 JSON 自定义，并在第三人称模式生效。
 
 - `traveler.character.json` — 默认旅行者

@@ -1,5 +1,7 @@
 # 近月点 · PERILUNE
 
+[简体中文](README_cn.md) · [English](README_en.md) · [打开网站 / Open website](https://etherealnymph.github.io/web-games/lunar-descent/)
+
 一台可以回到故障前、改变操纵并重新试飞的 3D 月球着陆模拟器。
 
 [打开离线单文件](./近月点.html)　·　[观看 36 秒救援短片](./media/rescue.mp4)　·　[打开源码版](./index.html)
@@ -82,3 +84,15 @@ python ./tests/browser.py
 - 地球影像取自 NASA Johnson Space Center 和 Apollo 17 宇航员拍摄的 [The Blue Marble，AS17-148-22727](https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/)。[原始 JPEG](https://assets.science.nasa.gov/content/dam/science/cds/svs/a030000/a030600/a030613/blue_marble_apollo_17_19721207_print.jpg) 嵌入 [earth.js](./assets/earth.js)，光照由着色器计算。
 - Three.js 0.160.1 使用 [MIT 许可](./assets/THREE-LICENSE.txt)。Space Grotesk 拉丁可变字体使用 [SIL OFL 1.1](./assets/OFL.txt)。
 - 着陆器模型、月面、标志与界面图标由工程代码绘制。[配乐与音效](./tools/score.py) 由程序合成。
+
+<a name="children"></a>
+
+## 子项目与独立入口
+
+| 项目 | 用途 | README | 入口 |
+| --- | --- | --- | --- |
+| **近月点 · 单文件版** | 离线重试危海救援，回放并对照两次落地轨迹。 | [中文](guides/portable/README_cn.md) · [EN](guides/portable/README_en.md) | [打开](https://etherealnymph.github.io/web-games/lunar-descent/%E8%BF%91%E6%9C%88%E7%82%B9.html) |
+| **危海救援回放** | 在救援回放中对照高度、垂直速度和水平速度。 | [中文](tools/README_cn.md) · [EN](tools/README_en.md) | [打开](https://etherealnymph.github.io/web-games/lunar-descent/tools/reel.html) |
+| **近月点 · 飞行仿真** | 将轨迹回放与着陆仿真的状态更新代码对照阅读。 | [中文](src/README_cn.md) · [EN](src/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/lunar-descent/src) |
+| **Perilune · 验证与回归<br>`tests`** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/lunar-descent/tests) |
+| **近月点 · Perilune · 地球场景** | 查阅地球背景的渲染代码，在下降过程中观察地平线的变化。 | [中文](assets/README_cn.md) · [EN](assets/README_en.md) | [打开](https://etherealnymph.github.io/web-games/lunar-descent/) |

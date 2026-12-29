@@ -36,14 +36,16 @@ Object.assign(SB,(()=>{
     const earth=o.id==='ocean',rng=R(index*8251),n=compact?900:1800;
     const mesh=new T.InstancedMesh(new T.DodecahedronGeometry(1),new T.MeshStandardMaterial({roughness:1,fog:false}),n);
     const node=new T.Object3D(),up=new V(0,1,0);
+    mesh.count=0;
     for(let i=0;i<n;i++){
       const a=rng()*TAU,h=2*rng()-1,r=Math.sqrt(1-h*h);
+      if(earth&&!SB.earthGeo.land(a/TAU*360*SB.earthGeo.scale,-Math.asin(h)*180/Math.PI*SB.earthGeo.scale))continue;
       node.position.set(r*Math.sin(a),h,r*Math.cos(a));
       node.quaternion.setFromUnitVectors(up,node.position);
       const size=.003+.029*rng()**3;
       node.scale.set(size,size*(earth?1.8:.35+rng()),size*.85);
-      node.updateMatrix();mesh.setMatrixAt(i,node.matrix);
-      mesh.setColorAt(i,new T.Color(earth?(h>.72?0xe6ffff:rng()<.5?0x238c82:0x69b581):o.id==='mars'?0xc35732:0x9886a0).multiplyScalar(.6+rng()*.8));
+      node.updateMatrix();mesh.setMatrixAt(mesh.count,node.matrix);
+      mesh.setColorAt(mesh.count++,new T.Color(earth?(h>.72?0xe6ffff:rng()<.5?0x238c82:0x69b581):o.id==='mars'?0xc35732:0x9886a0).multiplyScalar(.6+rng()*.8));
     }
     o.sphere.add(mesh);
     // Hide relief from orbit, then reveal it over the last stretch of descent.
@@ -75,7 +77,7 @@ Object.assign(SB,(()=>{
     }
     const planet=(...p)=>satellite(sun,...p);
     const gas=planet('gas','土星','RINGED',82,1432000,10747,.54,2.5,null,.081);
-    const earth=planet('ocean','地球','OCEAN',56,149600,365.2,2.25,0,null,.036);
+    const earth=planet('ocean','地球','OCEAN',56,149600,365.2,2.25,0,null,Math.PI/720);
     const moon=satellite(earth,'moon','月球','ROCK',SB.moonRadius,384.4,27.3,1.85,5.1,null,.0013);
     satellite(gas,'titan','土卫六','ROCK',17,1221.9,15.945448,2.18,1,[1.3,.89,.52],.007);
     planet('mercury','水星','ROCK',22,57900,88,.03,7,[1,.94,.82],.004);
@@ -181,6 +183,11 @@ Object.assign(SB,(()=>{
     function fly(pos,vel,wish,dt,boost){
       const {body:o,gap}=closest(pos),r=o.radius;
       if(gap<5*r)pos.addScaledVector(o.shift,1-T.MathUtils.smoothstep(gap,3*r,5*r));
+      // A hands-off descent co-rotates with Earth. Steering still changes the subpoint.
+      if(o===earth&&gap<3*r&&!wish.lengthSq()&&!boost){
+        pos.sub(o.world).applyAxisAngle(up,dt*o.spin).add(o.world);
+        vel.applyAxisAngle(up,dt*o.spin);
+      }
       const n=Math.max(1,Math.ceil(dt*90)),h=dt/n;
       for(let i=0;i<n;i++){
         delta.copy(pos).sub(o.world);

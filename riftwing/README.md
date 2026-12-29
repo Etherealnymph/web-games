@@ -1,5 +1,7 @@
 # Riftwing
 
+[简体中文](README_cn.md) · [English](README_en.md) · [打开网站 / Open website](https://etherealnymph.github.io/web-games/riftwing/)
+
 1.0.2 于 2026-12-26 发布。设置中可查看本版版本号、更新日期和作者主页。网站、离线 HTML 与 Windows 程序共用同一界面。
 
 在设置中选择「检查更新」。Windows 版会校验发布签名和安装包，点击「退出后安装」后请保存工作并正常退出。也可在「本地更新清单」中选择随桌面安装包提供的 JSON 文件。网页版会在你确认刷新后载入新版本，请先保存未提交的内容。
@@ -118,3 +120,15 @@ Start-Process -FilePath ./windows/Riftwing.exe -ArgumentList '--test-restore' -W
 - Windows 宿主随附 [WebView2 授权说明](windows/WebView2-LICENSE.txt) 和 [第三方声明](windows/WebView2-NOTICE.txt)。
 
 游戏中的飞船、行星、星云、战斗效果、机舱、图标和声音均由本工程代码生成。游戏无需连接服务器。
+
+<a name="children"></a>
+
+## 子项目与独立入口
+
+| 项目 | 用途 | README | 入口 |
+| --- | --- | --- | --- |
+| **Riftwing · 离线版** | 保存单文件，启用硬件加速后进入座舱。 | [中文](guides/portable/README_cn.md) · [EN](guides/portable/README_en.md) | [打开](https://etherealnymph.github.io/web-games/riftwing/Riftwing.html) |
+| **Riftwing 桌面程序** | 查阅 Windows 启动程序、界面与更新助手的文件组织。 | [中文](src/README_cn.md) · [EN](src/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/riftwing/src) |
+| **Riftwing · 验证与回归<br>`tests`** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/riftwing/tests) |
+| **Riftwing · 工程工具<br>`tools`** | 根据脚本名称找到资源准备、构建与检查入口。运行前核对输入文件和输出目录。 | [中文](tools/README_cn.md) · [EN](tools/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/riftwing/tools) |
+| **Riftwing · Windows 端** | 从行星环飞向黑洞，坐在驾驶舱里完成太空拦截。 本目录保存平台入口和相关资源。 | [中文](windows/README_cn.md) · [EN](windows/README_en.md) | [打开](https://etherealnymph.github.io/web-games/riftwing/) |

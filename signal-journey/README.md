@@ -1,5 +1,7 @@
 # 信号之旅 · Signal Journey
 
+[简体中文](README_cn.md) · [English](README_en.md) · [打开网站 / Open website](https://etherealnymph.github.io/web-games/signal-journey/)
+
 [直接进入](index.html) · [判决回廊实机图](assets/decision.jpg) · [触屏放置](assets/mobile.jpg) · [版本记录](release.js)
 
 你是一束微弱的传感器信号。沿铜箔绕过串扰源，亲手放置器件，穿过比较器和 ADC，再把信号发射到另一颗芯片。
@@ -45,3 +47,11 @@
 `components.js` 生成器件与板面，`domains.js` 绘制采样门、发射天线和接收线圈，`view.js` 绘制走线与目标，`main.js` 管理交互。Three.js 许可见 [THREE-LICENSE.txt](assets/THREE-LICENSE.txt)。在本目录运行 `node --test tests/*.test.cjs` 可验证四段主线、备用出口、反射失败、滤波位置、撤销和积分。
 
 安装 Python Playwright 和 Chromium 后运行 `python tests/browser.py`，可在离线浏览器中验证鼠标放置与拖放、撤销、自激失败、重试、四段通关和记录保存。
+
+<a name="children"></a>
+
+## 子项目与独立入口
+
+| 项目 | 用途 | README | 入口 |
+| --- | --- | --- | --- |
+| **Signal Journey · 验证与回归<br>`tests`** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/signal-journey/tests) |

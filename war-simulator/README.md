@@ -1,5 +1,7 @@
 # 铁血战线 · IRON FRONT
 
+[简体中文](README_cn.md) · [English](README_en.md) · [打开网站 / Open website](https://etherealnymph.github.io/web-games/war-simulator/)
+
 [打开项目](index.html) · [在线访问](https://etherealnymph.github.io/web-games/war-simulator/) · [返回观澜](https://etherealnymph.github.io/web-projects/index.html)
 
 在分波次的战场中部署部队，观察进攻和基地防守的变化。

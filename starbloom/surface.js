@@ -14,7 +14,7 @@ Object.assign(SB,(()=>{
     const sun=new T.DirectionalLight(0xffefcc,1.05);sun.position.set(-42,60,33);
     scene.add(new T.HemisphereLight(0xfff8ec,0x937ca0,.79),sun);
     const shapes={
-      block:new T.BoxGeometry(),ball:new T.IcosahedronGeometry(1,0),
+      block:new T.BoxGeometry(),ball:new T.IcosahedronGeometry(1,0),cloud:new T.IcosahedronGeometry(1,0),
       trunk:new T.CylinderGeometry(.78,1,1,8),pine:new T.ConeGeometry(1,1,8),
       roof:new T.ConeGeometry(1,1,4).rotateY(Math.PI/4),shade:new T.CircleGeometry(1,16).rotateX(-Math.PI/2)
     };
@@ -37,12 +37,16 @@ Object.assign(SB,(()=>{
       for(const [type,entries] of batches){
         const mesh=new T.InstancedMesh(shapes[type],type==='shade'?shadow:material,entries.length);
         entries.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c));});
+        if(type==='cloud')mesh.userData.cloud=true;
         parent.add(mesh);
       }
       batches.clear();
     }
     const turf=earth?0x6fb571:red?0xc9744e:0x736c91;
-    add('block',turf,0,-.5,0,380,1,380);
+    // The original isolated village extended beyond its Earth plot and
+    // covered the Jinjiang. Match the ground to the shared district bounds.
+    const span=earth&&SB.earthGeo?SB.earthGeo.index.get('home').rx*2:380;
+    add('block',turf,0,-.5,0,span,1,span);
     const water=(x,z)=>earth&&((x-17)/21)**2+((z+12)/12)**2<1&&Math.abs(x)>1.9;
     const path=(x,z)=>Math.abs(x)<2.6||Math.abs(z-5)<2.5||Math.abs(z+31)<2.5;
     const colors=[0xffbcbc,0xf2748e,0xffdb8f,0xffe8d2];
@@ -100,13 +104,14 @@ Object.assign(SB,(()=>{
     }
     for(let i=0;i<85;i++){
       const a=i*2.39996,r=122+rng()*47,h=12+rng()*43;
+      if(earth)continue;
       add('pine',earth?0x649994:red?0x99574e:0x504572,r*cos(a),h*.48,r*sin(a),31,h,28,a);
       if(earth&&h>45)add('pine',0xfff6e8,r*cos(a),h*.91,r*sin(a),6.3,h*.2,5.8,a);
     }
     if(earth){
       for(let i=0;i<27;i++){
         const x=rng()*210-105,y=24+rng()*24,z=rng()*196-98;
-        for(let j=0;j<5;j++)add('ball',0xfff6ec,x+3*j,y+sin(j)*1.6,z,6,2.7+rng(),4);
+        for(let j=0;j<5;j++)add('cloud',0xfff6ec,x+3*j,y+sin(j)*1.6,z,6,2.7+rng(),4);
       }
       add('trunk',0x36b5c2,17,-.017,-12,23.6,.086,13.5);
       for(let i=0;i<94;i++){
@@ -175,8 +180,8 @@ Object.assign(SB,(()=>{
       new T.MeshBasicMaterial({transparent:true,opacity:.36,depthWrite:false}));
     scene.add(square);square.visible=false;
     const feet=new V(0,0,12),ahead=new V(),step=new V();
-    function clear(x,z,r=.26){
-      if(Math.max(Math.abs(x),Math.abs(z))>100-r||water(x,z)||works.blocks(x,z,r))return false;
+    function clear(x,z,r=.26,open=false){
+      if(!open&&Math.max(Math.abs(x),Math.abs(z))>100-r||water(x,z)||works.blocks(x,z,r))return false;
       if(earth&&r>.4&&((x-17)/(21+r))**2+((z+12)/(12+r))**2<1)return false;
       if(earth&&z>=-25&&z<1&&Math.abs(x)>1.6&&Math.abs(x)<2.3)return false;
       return !obstacles.some(o=>hypot(o.x-x,o.z-z)<o.r+r);
@@ -205,14 +210,18 @@ Object.assign(SB,(()=>{
       const r=plans[selected][1],reach=r+5.8;
       ahead.set(Math.round(feet.x-reach*sin(yaw)),0,Math.round(feet.z-reach*cos(yaw)));
       marker.position.set(ahead.x,.18,ahead.z);marker.scale.setScalar(r);
-      const ok=clear(ahead.x,ahead.z,r)&&!(earth&&(Math.abs(ahead.x)<2.1+r||Math.abs(ahead.z-5)<1.8+r||Math.abs(ahead.z+31)<1.8+r));
+      const ok=clear(ahead.x,ahead.z,r)&&!(earth&&(Math.abs(ahead.x)<(ahead.z>10?5.3:2.1)+r||Math.abs(ahead.z-5)<1.8+r||Math.abs(ahead.z+31)<1.8+r));
       marker.material.color.set(ok?0x65ffb2:0xff635f);return ok;
     }
-    function walk(cam,turn,fly,yaw,pitch,dt){
-      step.set(turn,0,-fly).clampLength(0,1).multiplyScalar(1.45*dt).applyAxisAngle(T.Object3D.DEFAULT_UP,yaw);
+    function walk(cam,turn,fly,yaw,pitch,dt,boost=false){
+      step.set(turn,0,-fly).clampLength(0,1).multiplyScalar(walkingPace(boost)*dt).applyAxisAngle(T.Object3D.DEFAULT_UP,yaw);
       const oldX=feet.x,oldZ=feet.z;
-      if(clear(feet.x+step.x,feet.z,.26))feet.x+=step.x;
-      if(clear(feet.x,feet.z+step.z,.26))feet.z+=step.z;
+      // Swept steps also protect narrow fences on slow frames and at full sprint.
+      const n=Math.ceil(step.length()/.36);
+      for(let i=0;i<n;i++){
+        if(clear(feet.x+step.x/n,feet.z,.26))feet.x+=step.x/n;
+        if(clear(feet.x,feet.z+step.z/n,.26))feet.z+=step.z/n;
+      }
       speed=dt?hypot(feet.x-oldX,feet.z-oldZ)/dt:0;
       cam.position.copy(feet);cam.position.y=earth&&feet.z>=-25&&feet.z<1&&Math.abs(feet.x)<2?1.81:1.66+works.height(feet.x,feet.z);
       cam.rotation.set(pitch,yaw,0,'YXZ');
@@ -223,7 +232,7 @@ Object.assign(SB,(()=>{
         const a=yaw+(j%2?-1:1)*Math.ceil(j/2)*Math.PI/18;
         if(aim(a))return a;
       }
-      return yaw;
+      return null;
     }
     return {body,scene,feet,walk,findSite,clear,restore,above:()=>0,
       get speed(){return speed;},get selected(){return selected;},

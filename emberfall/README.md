@@ -1,5 +1,7 @@
 # 烽火山河 · EMBERFALL
 
+[简体中文](README_cn.md) · [English](README_en.md) · [打开网站 / Open website](https://etherealnymph.github.io/web-games/emberfall/)
+
 使用开启硬件加速的 Chrome 或 Edge 直接打开 [烽火山河.html](./烽火山河.html)。这个文件可以单独复制到其他电脑。[开发入口](./index.html) 与站内游戏分区共用项目资源。
 
 ## 40 座精选城市与 493 个可玩地点
@@ -99,3 +101,12 @@ python emberfall/tests/expansion.py "$env:TEMP/emberfall-expansion"
 ```
 
 修改源码或本地资源后，运行打包脚本同步单文件版本。
+
+<a name="children"></a>
+
+## 子项目与独立入口
+
+| 项目 | 用途 | README | 入口 |
+| --- | --- | --- | --- |
+| **烽火山河 · 单文件版** | 用单文件版选择城池和地貌，比较城内与城郊场景。 | [中文](guides/portable/README_cn.md) · [EN](guides/portable/README_en.md) | [打开](https://etherealnymph.github.io/web-games/emberfall/%E7%83%BD%E7%81%AB%E5%B1%B1%E6%B2%B3.html) |
+| **Emberfall · 验证与回归<br>`tests`** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/emberfall/tests) |

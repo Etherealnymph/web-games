@@ -1,5 +1,7 @@
 # 远空航线 · SkyArc
 
+[简体中文](README_cn.md) · [English](README_en.md) · [打开网站 / Open website](https://etherealnymph.github.io/web-games/skyarc/)
+
 [直接进入](index.html) · [城市突围](index.html#escape) · [敌机拦截](index.html#intercept) · [靶场投弹](index.html#strike) · [纽约巡航实机图](assets/manhattan.jpg) · [航迹回放](assets/playback.jpg) · [座舱视图](assets/cockpit.jpg) · [进近训练](assets/approach.jpg) · [版本记录](release.js)
 
 选择一条环球航线，从跑道滑跑起飞，或直接进入城市上空。飞机外形、机库、飞行界面、城市轮廓和关卡均为本项目的独立设计。支持键鼠和触屏。保留完整目录，在启用 WebGL 的浏览器里打开 `index.html` 即可单机离线游玩。
@@ -91,3 +93,12 @@
 [前版实测报告](https://github.com/Etherealnymph/web-projects/blob/main/portal/docs/sections/games/verification.md)记录了画质、分辨率、帧间隔和交互测试条件。在项目目录运行 `python tests/interaction.py` 可测纽约巡航中键盘和模拟触屏各 64 次视角切换。从页面收到输入事件到游戏第一次画完新视角的计时不包含显示器延迟。`python tests/cruise.py` 从旧金山出发，切换到 1024 倍自动巡航，记录到羽田进近点前的帧间隔和地形切换耗时。
 
 在本目录运行 `node --test tests/*.test.cjs`，检查全球机场航向与距离、起飞与失速、自动巡航、四种机型进近接地和任务判定。安装 Python Playwright 和 Chromium 后运行 `python tests/browser.py`，可检查航图选点、机库切换、截图、存档恢复、手动接管、空中改降和 12 组航线与穿环任务。加上 `--all-airports` 会再用游戏内地形逐站检查 149 座机场的手动与自动进近。手动测试从预设的稳定下滑状态开始，保留初始操纵量。
+
+<a name="children"></a>
+
+## 子项目与独立入口
+
+| 项目 | 用途 | README | 入口 |
+| --- | --- | --- | --- |
+| **SkyArc · 验证与回归<br>`tests`** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/skyarc/tests) |
+| **远空航线 · SkyArc · 机场与陆地数据** | 用机场记录与陆地轮廓对照飞行场景中的起降地点。 | [中文](assets/README_cn.md) · [EN](assets/README_en.md) | [打开](https://etherealnymph.github.io/web-games/skyarc/) |

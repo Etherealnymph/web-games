@@ -1,5 +1,7 @@
 # SimQuest · 芯片漫游 2.0.0
 
+[简体中文](README_cn.md) · [English](README_en.md) · [打开网站 / Open website](https://etherealnymph.github.io/web-games/simquest/)
+
 [进入电路板](index.html) · [Windows 与离线网页](https://etherealnymph.github.io/web-projects/tools/SimQuest-2.0.0.zip) · [双语仿真实验室](lab.html) · [语句速查](COMMANDS.md) · [手机画面](assets/mobile.jpg)
 
 ![整板与巡检探针](assets/board.jpg)
@@ -91,3 +93,13 @@ python tests/check_exports.py --ltspice "C:\路径\LTspice.exe" --iverilog iveri
 ## 参考资料
 
 LTspice 的分析命令见 [Analog Devices 快捷参考第 3 页](https://www.analog.com/media/en/news-marketing-collateral/solutions-bulletins-brochures/ltspice-keyboard-shortcuts-ink-saver.pdf#page=3)。模拟示例参考 Cadence 社区的 [LC 电路与分析](https://community.cadence.com/cadence_technology_forums/f/rf-design/32224/lc-parallel-circuit-at-resonant-frequency) 和 [Spectre 动态参数](https://community.cadence.com/cadence_technology_forums/f/custom-ic-design/38408/dynamic-parameter-in-spectremdl)。数字仿真流程可参照 [Intel ModelSim 使用示例](https://cdrdv2-public.intel.com/666727/ug-20093-683305-666727.pdf#page=7)。
+
+<a name="children"></a>
+
+## 子项目与独立入口
+
+| 项目 | 用途 | README | 入口 |
+| --- | --- | --- | --- |
+| **芯片漫游 · 仿真实验室** | 在同一个网表中比较瞬态分析、参数扫描和联动扫描。 | [中文](guides/lab/README_cn.md) · [EN](guides/lab/README_en.md) | [打开](https://etherealnymph.github.io/web-games/simquest/lab.html) |
+| **芯片漫游 · 共享运行库** | 梳理电路板漫游和实验室共用的浏览器资源。 | [中文](shared/README_cn.md) · [EN](shared/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/simquest/shared) |
+| **SimQuest · 验证与回归<br>`tests`** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/simquest/tests) |

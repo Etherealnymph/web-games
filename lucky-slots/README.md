@@ -1,14 +1,40 @@
+<a name="top"></a>
+
 # 幸运老虎机
 
-[打开项目](index.html) · [在线访问](https://etherealnymph.github.io/web-games/lucky-slots/) · [返回观澜](https://etherealnymph.github.io/web-projects/index.html)
+[中文](README_cn.md) · [EN](README_en.md)
 
-用浏览器体验转轮动画和随机组合。
+转轮动画与随机组合的网页演示。
 
-## 开始使用
+页面使用在线样式资源。
 
-1. 点 SPIN 启动转轮，等待动画停止。
-2. 查看当前组合与页面反馈，重复几次对比结果。
+<a name="stars"></a>
 
-## 使用说明
+## ⭐ Star 趋势与认可
 
-页面使用在线样式资源，建议联网打开。
+下图和头像来自主站 web-projects，统计范围为整个仓库。 [本仓库趋势](https://www.star-history.com/#Etherealnymph/web-games&Date) · [本仓库贡献者](https://github.com/Etherealnymph/web-games/graphs/contributors)
+
+<p align="center">
+  <a href="https://www.star-history.com/#Etherealnymph/web-projects&amp;Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Etherealnymph/web-projects&amp;type=Date&amp;theme=dark">
+      <img src="https://api.star-history.com/svg?repos=Etherealnymph/web-projects&amp;type=Date" width="660" alt="主站仓库 Star 历史">
+    </picture>
+  </a>
+</p>
+
+### 感谢贡献者
+
+<p align="center">
+  <a href="https://github.com/Etherealnymph/web-projects/graphs/contributors"><img src="https://contrib.rocks/image?repo=Etherealnymph/web-projects" alt="观澜主站贡献者"></a>
+</p>
+
+[贡献记录](https://github.com/Etherealnymph/web-projects/graphs/contributors) · [提交反馈](https://github.com/Etherealnymph/web-games/issues) · [项目维护者](https://github.com/Etherealnymph)
+
+<a name="license"></a>
+
+## 📄 许可证
+
+本目录未声明统一的开源许可证。复用前请核对各文件的授权，未注明的部分请先联系作者。
+
+[↑ 回到顶部](#top)

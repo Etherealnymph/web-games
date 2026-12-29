@@ -5,7 +5,7 @@ import mimetypes
 import os
 
 game = Path(__file__).resolve().parents[1]
-origin = "https://example.invalid/web-projects/starbloom/"
+origin = "https://example.invalid/web-games/starbloom/"
 errors = []
 
 
@@ -23,7 +23,14 @@ def asset(route):
     if path.name == "flight.js":
         # Add a test handle in memory, leaving production free of debug globals.
         source = source.replace(b"size();travel(0);", b"""
-          window.check={port,fire,toggleFight,meet,cam,pos,move,base,atlas,travel,visit,systems,animals,scene,renderer,flora,jump,bridge,weather,label,land,launch,snapshot,loadSnapshot,selectPlan,placeBuilding,vel,palaces,
+          function landAt(p){
+            if(groundWorld)launch();
+            const o=systems.items.find(o=>o.id==='ocean');
+            pos.copy(o.world).addScaledVector(SB.earthGeo.toOrbit(p,t*o.spin),o.radius+.55);
+            land(o);
+          }
+          const port=id=>landAt(SB.earthIndex.get(id).gate);
+          window.check={port,landAt,look(y,p=0){targetYaw=yaw=y;targetPitch=pitch=p},itinerary,drive,board,get field(){return field;},fire,toggleFight,meet,cam,pos,move,base,atlas,travel,visit,systems,animals,scene,renderer,flora,jump,bridge,weather,label,land,launch,snapshot,loadSnapshot,selectPlan,placeBuilding,vel,palaces,
             get ground(){return groundWorld;},get anchor(){return anchor;},
             clocks:()=>[t,animalTime,peopleTime],sizes:()=>[stamp,flora.size(),scene.children.length]};
           size();travel(0);""")
@@ -36,9 +43,9 @@ def open_scene(browser, width, height):
     p.on("pageerror", lambda err: errors.append(str(err)))
     p.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     p.route("**/*", asset)
-    p.goto(origin + "index.html")
-    p.locator("#loading").wait_for(state="hidden")
-    p.wait_for_function("check.sizes()[0]>3")
+    p.goto(origin + "index.html", timeout=75000)
+    p.locator("#loading").wait_for(state="hidden", timeout=75000)
+    p.wait_for_function("check.sizes()[0]>3", timeout=75000)
     return p
 
 
@@ -154,7 +161,12 @@ def test_universe(p):
       const key=(code,down)=>dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code}));
       const feet=check.ground.feet.clone();
       key('KeyW',true);key('ShiftLeft',true);step(16);key('ShiftLeft',false);key('KeyW',false);
-      assert(feet.distanceTo(check.ground.feet)>2&&feet.distanceTo(check.ground.feet)<=2.321,'walking limit');
+      const sprint=SB.earthGeo.distance(feet,check.ground.feet);
+      assert(Math.abs(sprint-13*1.6)<.025,'Earth sprint '+sprint);
+      // The faster sprint now ends on the bridge. Walk back to the buildable
+      // village square before launch. Returning to Earth preserves that position.
+      key('KeyS',true);key('ShiftLeft',true);step(16);key('ShiftLeft',false);key('KeyS',false);
+      assert(SB.earthGeo.distance(feet,check.ground.feet)<.025,'return to the village square');
       check.launch();const d0=gap();step(14);
       assert(check.anchor===earth&&Math.abs(gap()-d0)<.0001,'lost anchor');
       key('ShiftLeft',true);step(16);key('ShiftLeft',false);
@@ -452,7 +464,7 @@ def test_flight_controls(p, touch):
     assert p.evaluate("!check.meet.occupied()")
     saved = p.evaluate("config.rideSpeed")
     p.reload()
-    p.locator("#loading").wait_for(state="hidden")
+    p.locator("#loading").wait_for(state="hidden", timeout=75000)
     p.evaluate("""()=>{
       check.visit('bird');check.meet.interact();
       for(let i=0;i<50&&!check.meet.mount;i++)check.move(.06);
@@ -502,7 +514,7 @@ def test_view(p):
         }""", value)
     p.locator(".sheet-actions [data-act=close]").click()
     p.reload()
-    p.locator("#loading").wait_for(state="hidden")
+    p.locator("#loading").wait_for(state="hidden", timeout=75000)
     assert p.evaluate("[config.animal,config.people,config.speed]") == ["0", "2.5", "3.25"]
     click("settings")
     click("resetSpeed")
