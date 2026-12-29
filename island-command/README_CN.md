@@ -46,7 +46,7 @@
 
 从蓝方基地开始，观察占点进度和补给状态。打开独立模型库，能从各个角度查看同一编队。
 
-[模型库](https://etherealnymph.github.io/web-games/island-command/models/) · [模型说明](models/README_CN.md) · [原项目说明](README.md)
+[模型库](https://etherealnymph.github.io/web-games/island-command/models/) · [模型说明](models/README_CN.md) · [原项目说明](#reference)
 
 <details>
 <summary>详细说明、操作与工程结构</summary>
@@ -123,6 +123,27 @@
 | 项目 | 用途 | README | 入口 |
 | --- | --- | --- | --- |
 | **Island Command · 验证与回归<br>`tests`** | 按文件名查找界面、交互或数据验证用例，结合所属工程的运行说明查看测试前提。 | [中文](tests/README_cn.md) · [EN](tests/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/island-command/tests) |
+
+<a name="reference"></a>
+
+<details>
+<summary>工程详解与使用记录</summary>
+
+在三张群岛地图上指挥蓝方争夺据点，可选 36 种编队与设施。
+
+A three-map capture-the-flag game. Command the blue team and choose from 36 formations and facilities.
+
+[![翡翠群岛 · Island Command](previews/islands.jpg)](https://etherealnymph.github.io/web-games/island-command/)
+
+## 开始演习 · First exercise
+
+打开 `index.html`，点蓝方基地，再点 A 或 B。部署完成后点「开始演习」。按空格暂停或继续。
+
+Open `index.html`, select the blue base and choose A or B. Click **开始演习** to begin, then press **Space** to pause or resume.
+
+[页面源码 / Source](index.html) · [实机录音 / Audio](previews/sound.wav) · [模型库 / Assets](models/README_CN.md) · [GLB ZIP](models.zip)
+
+</details>
 
 <a name="stars"></a>
 

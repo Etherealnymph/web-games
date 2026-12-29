@@ -447,7 +447,7 @@ if __name__=='__main__':
         raise SystemExit(0)
     places=manifest()
     terrain=relief(places)
-    suffix='// Mapzen Terrain Tiles, USGS 3DEP / SRTM / GMTED2010 and NOAA ETOPO1. See README.md.\n'
+    suffix='// Mapzen Terrain Tiles, USGS 3DEP / SRTM / GMTED2010 and NOAA ETOPO1. See README_cn.md.\n'
     suffix+='SB.hills='+json.dumps(terrain,indent=1)+';\n'
     if args.terrain_only:
         if args.only:

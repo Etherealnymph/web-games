@@ -2,7 +2,7 @@
 
 # 幸运老虎机
 
-[中文](README_cn.md) · [EN](README_en.md)
+<a href="README_cn.md">简体中文</a> · <a href="README_en.md">English</a>
 
 转轮动画与随机组合的网页演示。
 

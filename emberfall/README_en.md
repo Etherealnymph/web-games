@@ -39,7 +39,7 @@
 
 Filter for river or coastal cities and press M to search place names. Press G inside a city to see its streets. The offline edition fits in one HTML file.
 
-[Standalone HTML](%E7%83%BD%E7%81%AB%E5%B1%B1%E6%B2%B3.html) · [Project notes](README.md)
+[Standalone HTML](%E7%83%BD%E7%81%AB%E5%B1%B1%E6%B2%B3.html) · [Project notes](README_cn.md#reference)
 
 <a name="children"></a>
 

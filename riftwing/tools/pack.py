@@ -45,7 +45,9 @@ with ZipFile(out) as z:
         assert z.read("Riftwing/" + name) == (ROOT / "windows" / name).read_bytes()
     assert z.read("Riftwing/Riftwing.html") == offline
 print(out.name, out.stat().st_size, "bytes, archive verified")
-for path in re.findall(r"\]\(([^)]+)\)", (ROOT / "README.md").read_text(encoding="utf-8")):
-    if not path.startswith("https://"):
+for path in re.findall(r"\]\(([^)]+)\)", (ROOT / "README_cn.md").read_text(encoding="utf-8")):
+    if not path.startswith(("https://", "http://", "#")):
+        from urllib.parse import unquote, urlsplit
+        path = unquote(urlsplit(path).path)
         assert (ROOT / path).exists(), path
 print("PASS README relative links")

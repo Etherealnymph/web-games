@@ -1,6 +1,6 @@
 # SimQuest 语句速查
 
-[返回使用说明](README.md) · [打开练习](lab.html) · [LTspice](#ltspice) · [Spectre](#spectre) · [SystemVerilog](#systemverilog) · [ModelSim](#modelsim)
+[返回使用说明](README_cn.md) · [打开练习](lab.html) · [LTspice](#ltspice) · [Spectre](#spectre) · [SystemVerilog](#systemverilog) · [ModelSim](#modelsim)
 
 共 128 个练习。点击标题进入对应关卡。表中列出默认语句片段，运行时请从游戏内的「完整示例」取得电路、模型或测试平台。使用浏览器查找功能可搜索命令、器件和用途。
 

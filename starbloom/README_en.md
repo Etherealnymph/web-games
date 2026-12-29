@@ -51,7 +51,7 @@ Press **M** for the star chart, **F** to ride or read and **V** to change the ca
 
 Try sightseeing at the London Eye or the Eiffel Tower with **5**, or board a sightseeing boat at West Lake. On a train, press **N** to request a stop, use **← / →** at junctions and press **E** to leave at the platform. The desktop 2.2.1 release predates these changes.
 
-[Project notes](README.md)
+[Project notes](README_cn.md#reference)
 
 <a name="children"></a>
 

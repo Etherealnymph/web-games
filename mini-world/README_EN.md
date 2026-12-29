@@ -39,7 +39,7 @@
 
 Enter a multistory building in a sample world and switch to build mode to change one corner. A separate entry opens the Luo River scene.
 
-[Luo River](https://etherealnymph.github.io/web-games/mini-world/luoshen.html) · [Project notes](README.md)
+[Luo River](https://etherealnymph.github.io/web-games/mini-world/luoshen.html) · [Project notes](README_CN.md#reference)
 
 <details>
 <summary>Detailed guide and project structure</summary>
@@ -93,7 +93,7 @@ mini-world/
 └─ docs/windward.jpg
 ```
 
-Original detailed notes (Chinese): [工程参考 · Implementation notes](README.md#reference).
+Original detailed notes (Chinese): [工程参考 · Implementation notes](README_CN.md#reference).
 
 ## Boundaries and notes
 

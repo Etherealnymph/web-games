@@ -39,7 +39,7 @@
 
 Name your cat and choose its appearance. Bring it home, try petting and feeding it, then start a 25-minute timer.
 
-[Project notes](README.md)
+[Project notes](README_cn.md#reference)
 
 <a name="stars"></a>
 

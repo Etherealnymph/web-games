@@ -2,7 +2,7 @@
 
 # Lucky Slots
 
-[中文](README_cn.md) · [EN](README_en.md)
+<a href="README_cn.md">简体中文</a> · <a href="README_en.md">English</a>
 
 A web demonstration of reel animation and random combinations.
 

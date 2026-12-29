@@ -39,7 +39,7 @@
 
 Read the in-game guide and watch the first wave at normal speed. Reset, change the placement of one unit type and compare base status.
 
-[Project notes](README.md)
+[Project notes](README_cn.md#reference)
 
 <a name="stars"></a>
 

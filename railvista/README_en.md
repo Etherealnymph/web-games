@@ -40,7 +40,7 @@
 
 Hold W to depart, X to coast or E to hold speed. Press C on a viaduct to see the train from outside and 2 to return to the cab.
 
-[Driving tests](DRIVE-TEST.md) · [Route notes](REFERENCES.md) · [Project notes](README.md)
+[Driving tests](DRIVE-TEST.md) · [Route notes](REFERENCES.md) · [Project notes](README_cn.md#reference)
 
 <a name="children"></a>
 

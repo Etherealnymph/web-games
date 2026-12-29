@@ -42,12 +42,12 @@ def bundle():
     if 'flight.js' not in loaded or re.search(r'<(?:script|img|link) [^>]*(?:href|src)="(?!data:)',html):
         raise ValueError('standalone entry still references a file')
     # Preserve embedded third-party notices in the single-file edition.
-    notes = read('README.md').split('### 地理数据和署名',1)[1].split('## 探索同一片星空',1)[0]
+    notes = read('README_cn.md').split('### 地理数据和署名',1)[1].split('## 探索同一片星空',1)[0]
     notes = notes.replace('[校园派生数据](campus-data.js)','内嵌校园派生数据（campus-data.js）')
     notes = notes.replace('详见[原作说明](../../web-assets/hust-coaster/NOTICE.md)。','')
     notes += '\nThree.js\n'+read('vendor/LICENSE.txt')
     notes += '\nRailVista\n'+read('vendor/RAIL-TEXTURES.md')
-    launch = read('README.md').split('### 从发射场到轨道',1)[1].split('### 走进场景后可以做什么',1)[0]
+    launch = read('README_cn.md').split('### 从发射场到轨道',1)[1].split('### 走进场景后可以做什么',1)[0]
     notes += '\n'+launch.split('| 文昌发射场 | 近地轨道 |',1)[0]
     if '</script' in notes.lower():
         raise ValueError('attribution contains a closing tag')

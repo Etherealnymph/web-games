@@ -46,7 +46,7 @@
 
 Start at the blue base and watch the capture and supply indicators. Open the model library to inspect the same formation from every angle.
 
-[Model viewer](https://etherealnymph.github.io/web-games/island-command/models/) · [Asset notes](models/README_EN.md) · [Project notes](README.md)
+[Model viewer](https://etherealnymph.github.io/web-games/island-command/models/) · [Asset notes](models/README_EN.md) · [Project notes](README_CN.md#reference)
 
 <details>
 <summary>Detailed guide and project structure</summary>

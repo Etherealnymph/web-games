@@ -1,6 +1,6 @@
 # 云岫列车 1.1.0 试驾记录
 
-2026-12-27 · [打开本地游戏](index.html) · [操作与快捷键](README.md) · [站名与车型](REFERENCES.md) · [1.0.0 历史测试](https://github.com/Etherealnymph/web-projects/blob/main/portal/docs/sections/games/field-test.md)
+2026-12-27 · [打开本地游戏](index.html) · [操作与快捷键](README_cn.md) · [站名与车型](REFERENCES.md) · [1.0.0 历史测试](https://github.com/Etherealnymph/web-projects/blob/main/portal/docs/sections/games/field-test.md)
 
 **建议先试这一段。** 新行程在桂林西站内等待。前推加速，到约 40 km/h 后点「定速」。松开手继续走，观察表内的实际输出，再按 X 解除定速，比较零位滑行的速度变化。按 C 看车外，按 2 回驾驶室。想快速尝试停车，按 R 在「玩法与起点」中选择「精准停靠」。
 

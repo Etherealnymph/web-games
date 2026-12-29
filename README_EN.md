@@ -88,11 +88,20 @@ Replay a flight, rewind a lunar landing or walk through a circuit board. Choose 
 
 <a name="subprojects"></a>
 
-## 🔎 Subproject index · 41
+## 🔎 Subproject index · 42
 
 Expand a category for bilingual guides. Standard and tablet editions share individual game guides. Follow a guide for its downloads.
 
 [Apps and pages](#group-app) · [Development tools](#group-tools) · [Platform clients](#group-platform) · [Models and resources](#group-assets) · [Components and examples](#group-module) · [Testing and verification](#group-tests)
+
+<details>
+<summary>Expeditions and shared engine · 1</summary>
+
+| Expeditions | README | Entry |
+| --- | --- | --- |
+| Expeditions · Shared engine | [中文](frontiers/README_cn.md) · [EN](frontiers/README_en.md) | [Open](https://etherealnymph.github.io/web-projects/PocketArcade/web/) |
+
+</details>
 
 <a name="group-app"></a>
 

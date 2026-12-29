@@ -49,7 +49,7 @@
 
 Select a component marker to bring the probe closer. Press F to inspect it and enter U1. Compare transient analysis with a parameter sweep in the lab.
 
-[Transient](https://etherealnymph.github.io/web-games/simquest/lab.html#tran) · [Sweep](https://etherealnymph.github.io/web-games/simquest/lab.html#step) · [Command reference](COMMANDS.md) · [Project notes](README.md) · [Chip workbench](https://etherealnymph.github.io/web-projects/portal/workbench.html)
+[Transient](https://etherealnymph.github.io/web-games/simquest/lab.html#tran) · [Sweep](https://etherealnymph.github.io/web-games/simquest/lab.html#step) · [Command reference](COMMANDS.md) · [Project notes](README_cn.md#reference) · [Chip workbench](https://etherealnymph.github.io/web-projects/portal/workbench.html)
 
 <a name="children"></a>
 

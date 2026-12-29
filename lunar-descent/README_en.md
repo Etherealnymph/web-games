@@ -39,7 +39,7 @@
 
 Choose scenario 04 and let autopilot attempt the landing. Start the rescue, follow the orange ghost and compare touchdown speeds.
 
-[36-second rescue](media/rescue.mp4) · [Standalone HTML](%E8%BF%91%E6%9C%88%E7%82%B9.html) · [Project notes](README.md)
+[36-second rescue](media/rescue.mp4) · [Standalone HTML](%E8%BF%91%E6%9C%88%E7%82%B9.html) · [Project notes](README_cn.md#reference)
 
 <a name="children"></a>
 

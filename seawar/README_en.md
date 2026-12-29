@@ -39,7 +39,7 @@
 
 Drag from one of your islands to a destination and watch the control meter as ships arrive. Touch gestures work too. Solo mode needs no server.
 
-[Project notes](README.md)
+[Project notes](README_cn.md#reference)
 
 <a name="children"></a>
 

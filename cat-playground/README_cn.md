@@ -39,7 +39,27 @@
 
 给小猫取名，选好外观后带它回家。试试抚摸和喂食，再开一段 25 分钟计时。
 
-[原项目说明](README.md)
+[原项目说明](#reference)
+
+<a name="reference"></a>
+
+<details>
+<summary>工程详解与使用记录</summary>
+
+[打开项目](index.html) · [在线访问](https://etherealnymph.github.io/web-games/cat-playground/) · [返回观澜](https://etherealnymph.github.io/web-projects/index.html)
+
+给小猫设置名字和形象，和它互动，也可以开一段专注计时。
+
+## 开始使用
+
+1. 选好小猫后点「带它回家」，依次试试抚摸、喂食和玩耍。
+2. 打开计时器，选择 25、45 或 60 分钟。点「开始」计时，点「重置」重新开始。
+
+## 使用说明
+
+保存前可切换不同形象预览效果。
+
+</details>
 
 <a name="stars"></a>
 

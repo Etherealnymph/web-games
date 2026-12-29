@@ -46,7 +46,7 @@
 
 Filter by team or category, drag to orbit and scroll to zoom. Select a model to download its GLB. The manifest records properties and checksums.
 
-[GLB manifest](manifest.json) · [Project notes](README.md)
+[GLB manifest](manifest.json) · [Project notes](README_CN.md#reference)
 
 <details>
 <summary>Detailed guide and project structure</summary>

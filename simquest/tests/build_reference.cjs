@@ -14,7 +14,7 @@ const headings = ['LTspice', 'Spectre', 'SystemVerilog', 'ModelSim']
 const rows = [
   '# SimQuest 语句速查',
   '',
-  '[返回使用说明](README.md) · [打开练习](index.html) · ' +
+  '[返回使用说明](README_cn.md) · [打开练习](index.html) · ' +
     headings.map((name) => '[' + name + '](#' + name.toLowerCase() + ')').join(' · '),
   '',
   '共 ' +

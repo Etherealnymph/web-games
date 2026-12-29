@@ -46,7 +46,7 @@
 
 按阵营或分类筛选，拖动旋转，滚轮缩放。选中一个模型后可下载对应 GLB，属性与校验值记录在清单里。
 
-[模型清单](manifest.json) · [原项目说明](README.md)
+[模型清单](manifest.json) · [原项目说明](#reference)
 
 <details>
 <summary>详细说明、操作与工程结构</summary>
@@ -110,6 +110,32 @@ node check.cjs
 | 项目 | 用途 | README | 入口 |
 | --- | --- | --- | --- |
 | **群岛前线 · 模型构建<br>`models/src`** | 查看 GLB 模型构建和清单生成所用的脚本。 | [中文](src/README_cn.md) · [EN](src/README_en.md) | [文件](https://github.com/Etherealnymph/web-games/tree/main/island-command/models/src) |
+
+<a name="reference"></a>
+
+<details>
+<summary>工程详解与使用记录</summary>
+
+**145 个 GLB，其中 50 个带动画。** 从[模型预览](./index.html)挑选单兵、编队、设施和整张地图。可单独导入一个 GLB，也可复制整个目录进行编辑。
+
+**145 GLBs, including 50 animated assets.** Open the [viewer](./index.html) to browse soldiers, formations, facilities and maps. Import a single file or copy this directory to edit the source.
+
+| 用途 · Task | 入口 · File |
+| --- | --- |
+| 读取清单 · Read metadata | [manifest.json](./manifest.json) |
+| 查看步态 · Inspect a walking cycle | [person_squad_blue.glb](./soldiers/person_squad_blue.glb) |
+| 复用编队 · Import a formation | [automata_blue.glb](./formations/automata_blue.glb) |
+| 导入建筑 · Import a building | [hangar.glb](./facilities/hangar.glb) |
+| 查看场景 · Open a map | [archipelago_0.glb](./maps/archipelago_0.glb) |
+| 校验文件 · Validate files | [check.cjs](./check.cjs) |
+
+```bash
+node check.cjs
+```
+
+[Three.js license](./vendor/three-LICENSE.txt)
+
+</details>
 
 <a name="stars"></a>
 

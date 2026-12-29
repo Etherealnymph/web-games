@@ -88,11 +88,20 @@
 
 <a name="subprojects"></a>
 
-## 🔎 子项目索引 · 41
+## 🔎 子项目索引 · 42
 
 按类别展开，每行均可切换中文或英文。通用版和平板版共用游戏说明，下载文件见对应条目。
 
 [网页与应用](#group-app) · [开发与构建工具](#group-tools) · [平台客户端](#group-platform) · [模型与资源](#group-assets) · [组件与示例](#group-module) · [测试与验证](#group-tests)
+
+<details>
+<summary>远征系列与共用引擎 · 1</summary>
+
+| 远征系列 | README | 入口 |
+| --- | --- | --- |
+| 远征系列 · 共用引擎 | [中文](frontiers/README_cn.md) · [EN](frontiers/README_en.md) | [打开](https://etherealnymph.github.io/web-projects/PocketArcade/web/) |
+
+</details>
 
 <a name="group-app"></a>
 

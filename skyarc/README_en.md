@@ -40,7 +40,7 @@
 
 Choose a city route and compare the cockpit and external views. Replay the flight to pinpoint where you started your turn.
 
-[Project notes](README.md)
+[Project notes](README_cn.md#reference)
 
 <a name="children"></a>
 

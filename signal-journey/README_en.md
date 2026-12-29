@@ -40,7 +40,7 @@
 
 Follow the copper to the first checkpoint and place a component using the objective panel. Compare the scope traces before trying a different route.
 
-[Project notes](README.md) · [Chip workbench](https://etherealnymph.github.io/web-projects/portal/workbench.html)
+[Project notes](README_cn.md#reference) · [Chip workbench](https://etherealnymph.github.io/web-projects/portal/workbench.html)
 
 <a name="children"></a>
 

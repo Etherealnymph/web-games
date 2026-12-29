@@ -39,7 +39,7 @@
 
 Advance the butterfly one generation, reset and compare rules. Run both sides for the same number of generations and scrub the population graph to find the split.
 
-[Standalone HTML](Cellarium.html) · [Project notes](README.md)
+[Standalone HTML](Cellarium.html) · [Project notes](README_cn.md#reference)
 
 <a name="children"></a>
 

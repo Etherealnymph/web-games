@@ -1,5 +1,5 @@
 // WGS84 [longitude, latitude]. Wikidata P625 (CC0), reviewed against local place names.
-// Names follow RailVista, including the original name 庆盛. Additional sources in README.md.
+// Names follow RailVista, including the original name 庆盛. Additional sources in README_cn.md.
 'use strict';
 module.exports={
   stations:{

@@ -39,7 +39,7 @@
 
 Change lanes with A and D, jump with Space and slide with S. Get used to obstacle spacing before boosting with Shift. Requires WebGL.
 
-[Project notes](README.md)
+[Project notes](README_cn.md#reference)
 
 <a name="stars"></a>
 

@@ -24,7 +24,7 @@ try {
     }
     foreach ($name in 'Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','WebView2-LICENSE.txt','WebView2-NOTICE.txt') {
         if (-not (Test-Path -LiteralPath (Join-Path './windows' $name) -PathType Leaf)) {
-            throw "Missing $name. Provide -SdkPath with an extracted WebView2 SDK as described in README.md."
+            throw "Missing $name. Provide -SdkPath with an extracted WebView2 SDK as described in README_cn.md."
         }
     }
     node ./tools/build.cjs

@@ -40,7 +40,7 @@
 
 Choose the three-stage mode and press N to gather teammates. Find the green markers on the map. Solo play opens directly. A 25v25 room needs the Node.js server.
 
-[Project notes](README.md)
+[Project notes](README_cn.md#reference)
 
 Run from this project directory
 

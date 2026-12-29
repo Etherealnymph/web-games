@@ -49,7 +49,7 @@
 
 Review the controls in the hangar before a solo mission. The WebGL page, portable HTML and Windows build share the same interface.
 
-[Standalone HTML](Riftwing.html) · [Project notes](README.md)
+[Standalone HTML](Riftwing.html) · [Project notes](README_cn.md#reference)
 
 <a name="children"></a>
 

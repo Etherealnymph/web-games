@@ -39,7 +39,7 @@
 
 Practice steering and landings in free ride, then race five computer-controlled boats on one of three courses. Enable WebGL 2.
 
-[Project notes](README.md)
+[Project notes](README_CN.md#reference)
 
 <details>
 <summary>Detailed guide and project structure</summary>
