@@ -6036,7 +6036,7 @@ window.RailWay = (() => {
     if (d === marker) departureSignal(c, marker, station)
     if (d === marker - 160) {
       const stationHouse = group(parent)
-      place(stationHouse, P(marker - 81, c.flipHouse ? -20.68 : 20.68, 0))
+      place(stationHouse, P(marker + (c.flipHouse ? -39 : -81), c.flipHouse ? -25.54 : 25.54, 0))
       if(c.flipHouse)stationHouse.rotateY(Math.PI)
       const hall = new Build()
       hall.box(0xf0e1c2, 0, 3.47, 0, 13.4, 9.16, 69.4)
@@ -7761,37 +7761,7 @@ window.Corridors = (() => {
   }
   // Separate lanes on an embankment. Cars are kept in one repeating world
   // pattern across tile boundaries so faster trains can overtake them.
-  function roadCars(parent){
-    const base = new Build(),
-      glass = 0x183346
-    base.box(0x2b343f, 0, 0.359, 0, 1.94, 0.456, 4.44)
-    base.box(0xbcc4c4, 0, 0.687, 0, 1.91, 0.546, 4.43)
-    base.box(glass, 0, 1.133, 0.18, 1.785, 0.584, 2.49)
-    base.box(0xd2d6cc, 0, 1.408, 0.275, 1.841, 0.115, 2.311)
-    for (const q of inside) {
-      base.box(0x96a09b, q * 0.89, 1.145, 0.433, 0.121, 0.586, 0.115)
-      for (const z of inside) base.cyl(0x222b32, q * 0.936, 0.327, 1.311 * z, 0.363, 0.165, 'x', 8)
-      base.box(0xffdf9b, q * 0.619, 0.707, -2.226, 0.484, 0.177, 0.076)
-      base.box(0xdd2314, q * 0.671, 0.741, 2.228, 0.456, 0.191, 0.076)
-    }
-    const original = base.bake(null, body, false)
-    const cars = [
-      original,
-      original.clone(),
-      original.clone(),
-      original.clone(),
-      original.clone(),
-      original.clone(),
-    ]
-    parent.add(...cars)
-    return cars;
-  }
-  function skyline(c, F, P) {
-    const { line, d, lights: l } = c
-
-    const city = new Scatter(),
-      cap = new Scatter()
-    const r = rng(c.id * 353 + 11)
+  function facade(){
     const glass = shared('facade', () =>
       RailSurface.attach(
         Forge.lambert({ vertexColors: false }),
@@ -7833,6 +7803,40 @@ window.Corridors = (() => {
     `,
       ),
     )
+    return glass;
+  }
+  function roadCars(parent){
+    const base = new Build(),
+      glass = 0x183346
+    base.box(0x2b343f, 0, 0.359, 0, 1.94, 0.456, 4.44)
+    base.box(0xbcc4c4, 0, 0.687, 0, 1.91, 0.546, 4.43)
+    base.box(glass, 0, 1.133, 0.18, 1.785, 0.584, 2.49)
+    base.box(0xd2d6cc, 0, 1.408, 0.275, 1.841, 0.115, 2.311)
+    for (const q of inside) {
+      base.box(0x96a09b, q * 0.89, 1.145, 0.433, 0.121, 0.586, 0.115)
+      for (const z of inside) base.cyl(0x222b32, q * 0.936, 0.327, 1.311 * z, 0.363, 0.165, 'x', 8)
+      base.box(0xffdf9b, q * 0.619, 0.707, -2.226, 0.484, 0.177, 0.076)
+      base.box(0xdd2314, q * 0.671, 0.741, 2.228, 0.456, 0.191, 0.076)
+    }
+    const original = base.bake(null, body, false)
+    const cars = [
+      original,
+      original.clone(),
+      original.clone(),
+      original.clone(),
+      original.clone(),
+      original.clone(),
+    ]
+    parent.add(...cars)
+    return cars;
+  }
+  function skyline(c, F, P) {
+    const { line, d, lights: l } = c
+
+    const city = new Scatter(),
+      cap = new Scatter()
+    const r = rng(c.id * 353 + 11)
+    const glass = facade()
     for (const q of inside) {
       for (let j = 0; j < 12; j++) {
         const row = j % 3,
@@ -7924,7 +7928,7 @@ window.Corridors = (() => {
         break
     }
   }
-  return { build, wallSide, avoid, wall, skyline, farm, harbour, silo, roadCars }
+  return { build, wallSide, avoid, wall, skyline, farm, harbour, silo, roadCars, facade }
 })()
 ;const Corridors=window.Corridors;
 // country.js

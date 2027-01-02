@@ -28,8 +28,7 @@ def bundle():
     html = html.replace('<link rel="stylesheet" href="bloom.css">', '<style>\n'+css+'\n</style>')
     loaded = set()
 
-    def inline(match):
-        name = match[1]
+    def inline_script(name):
         if name in loaded or not re.fullmatch(r'(?:vendor/)?[\w.-]+\.js', name):
             raise ValueError('unexpected script name '+name)
         loaded.add(name)
@@ -37,6 +36,14 @@ def bundle():
         if re.search(r'</script|<!--', source, re.I):
             raise ValueError('source requires HTML escaping in '+name)
         return '<script data-source="'+name+'">\n'+source+'\n</script>'
+
+    def inline(match):
+        source = inline_script(match[1])
+        if match[1] == 'campus-data.js':
+            # The distribution with separate files loads these on demand.
+            for name in ('campus-hust.js', 'campus-zh1z.js'):
+                source += '\n' + inline_script(name)
+        return source
 
     html = re.sub(r'<script src="([^"]+)"></script>', inline, html)
     if 'flight.js' not in loaded or re.search(r'<(?:script|img|link) [^>]*(?:href|src)="(?!data:)',html):

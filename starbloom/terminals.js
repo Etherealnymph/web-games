@@ -73,16 +73,8 @@ Object.assign(SB,(()=>{
   }
   function* terminalSections(p,scene){
     const b=new M.Batch(),lit=new M.Batch(),blocks=[];
-    let parked,airfield,launchpad,platformFloor,serviceBoard;
-    function showLine(route){
-      if(serviceBoard?.name===route.name)return;
-      if(serviceBoard){
-        scene.remove(serviceBoard);serviceBoard.geometry.dispose();
-        serviceBoard.material.map.dispose();serviceBoard.material.dispose();
-      }
-      serviceBoard=board(scene,route.name,0,7.56,-6.65,0,10,1.41,'#126761');
-      serviceBoard.name=route.name;
-    }
+    let parked,airfield,launchpad,platformFloor,front,concourse,district;
+    function showLine(route){front?.show(route);}
     const rng=SB.R(3791+p.order*89),kind=p.kind;
     const polar=p.lat>58||p.lat<-50,sand=['DXB','CAI','DOH','AUH','JED','LAS','PHX','CMN','DSS'].includes(p.code);
     const ground=polar?0xe1ebed:sand?0xdeb274:0x88b56f;
@@ -164,23 +156,71 @@ Object.assign(SB,(()=>{
       pad(0,-25,221,47,stone);
       b.box(0,h-1.47,-25,201,1.44,12,0x93a5aa);
       for(let i=-3;i<=3;i++){
-        b.box(i*30,h*.4,-25,2.75,h*.8,3,stone);solid(i*30,-25,2.8,3.1);
+        if(i){
+          b.box(i*30,h*.4,-25,2.75,h*.8,3,stone);solid(i*30,-25,2.8,3.1);
+        }else for(const s of [-1,1]){
+          b.box(s*9,h*.4,-25,1.5,h*.8,3,stone);solid(s*9,-25,1.55,3.1);
+        }
         b.box(i*30,h-2.92,-25,3.51,.56,27.72,stone);
       }
       yield;
       parked=SB.stationStock(p);scene.add(parked);
       yield;
       // Support the original station building and platforms over the access road.
-      hall(21,-45.7,70,14,h-1.09,white);
+      hall(21,-50.54,70,14,h-1.09,white);
       // RailVista lays the passenger platform at 1.023 m above the rail.
       // The south stairs join the outer edge of that same pavement.
       const top=h+1.023,run=27,steps=54,rise=top/steps;
-      b.box(0,top*.5,-9.18,22,top,4.4,glass);solid(0,-9.18,22,4.4);
-      for(let j=-6;j<=6;j++){
-        b.box(j*12,(h-2.88)*.5,-13,.65,h-2.88,.65,navy);solid(j*12,-13,.65,.65);
-        if(Math.abs(j)<3)b.box(j*5,top*.5,-6.9,.17,top,.19,silver);
-        if(j>=-2&&j<2)b.box(j*5+2.5,1.48,-6.82,4.65,3,.07,navy);
+      const access=SB.stationAccess(p);
+      const hallMotion=SB.stationHall(p,scene);
+      front=SB.stationFront(p,scene,b,lit,solid);
+      yield;
+      district=SB.stationDistrict(p,scene,b,lit,solid);
+      concourse=(feet,motion)=>{hallMotion(feet,motion);front.tick();};
+      // A continuous ground-level concourse. The through aisle goes under
+      // the running lines and opens at the far platform's lift.
+      b.box(0,(top+3.26)*.5,-7.1,22,top-3.26,.29,glass);
+      for(const x of [-10.82,-3.62,3.62,8.37,10.82]){
+        b.box(x,top*.5,-6.9,.21,top,.25,silver);solid(x,-6.9,.21,.25);
       }
+      for(const [x,w] of [[-7.23,6.94],[9.6,2.25]]){
+        b.box(x,1.62,-7.1,w,3.24,.19,glass);solid(x,-7.1,w,.19);
+        for(let j=-1;j<=1;j++)b.box(x+j*w*.33,1.6,-6.98,.073,3.2,.08,silver);
+      }
+      for(let j=-6;j<=6;j++)if(j){
+        b.box(j*12,(h-2.88)*.5,-13,.65,h-2.88,.65,navy);solid(j*12,-13,.65,.65);
+      }
+      // The centre pair brackets the step-free route. Keep cars out of the
+      // walking concourse while leaving a 1.58 m gap for foot traffic.
+      for(const x of [-2.64,-.91,.91,2.64,4.38,6.12,7.72]){
+        b.cyl(x,.54,-7.23,.116,.12,1.08,navy,10);
+        lit.box(x,.91,-7.23,.21,.13,.21,gold);
+        solid(x,-7.23,.24,.24);
+      }
+      b.box(0,4.11,-23,12.3,.23,31.27,navy);
+      b.box(0,.021,-22.7,13,.027,32,0xc9d0cf);
+      for(let i=0;i<11;i++){
+        const z=-8.41-2.86*i;
+        b.box(0,.038,z,12.4,.008,.044,stone);
+        for(const s of [-1,1])lit.box(3.06*s,3.971,z,3.78,.079,.22,0xffefcc);
+      }
+      for(const s of [-1,1]){
+        for(const x of [2.32,3.68]){
+          b.box(s*x,.53,-11.25,.4,1.06,1.94,silver);
+          b.box(s*x,1.09,-11.25,.46,.16,1.99,navy);
+          lit.box(s*x,1.18,-10.64,.22,.023,.39,0x6afdd9);
+          solid(s*x,-11.25,.45,1.97);
+        }
+        for(const x of [1.73,1.89])b.box(x*s,.044,-22,.074,.012,31,gold);
+        for(let j=0;j<5;j++){
+          const z=-16.9-j*4.6;
+          b.box(s*5.9,2.03,z,.46,4.06,.46,white);solid(s*5.9,z,.46,.46);
+          b.box(s*5.9,1.56,z,.48,.45,.48,teal);
+        }
+      }
+      board(scene,'↑  1 站台     ·     2 站台  →',0,2.99,-9.62,0,6.65,.99,'#136553');
+      board(scene,'出站   EXIT   ↑',0,3.03,-11.92,Math.PI,5.1,1.02,'#136553');
+      board(scene,'1 站台   ↑   乘车',0,3.08,-28,0,5.06,.95,'#164f79');
       for(const s of [-1,1]){
         hall(s*39,-1,28,21,11,white);
         for(let j=0;j<steps;j++){
@@ -220,6 +260,8 @@ Object.assign(SB,(()=>{
       // Two walkable levels share the same x/z. The last support height
       // decides whether a pedestrian is on the platform or below it.
       platformFloor=(x,z,r,fromY)=>{
+        const h=access.passage(z+25,-x,r,fromY);
+        if(h!==undefined)return h;
         if(r>.4)return;
         if(z>=-11&&z<=16+r&&Math.abs(Math.abs(x)-15)<=2.41-r){
           if(z>=16)return .04;
@@ -259,10 +301,10 @@ Object.assign(SB,(()=>{
     yield;
     const interactive=yield* SB.exhibitSections(p,scene,b,lit,solid);
     yield;
-    for(let i=0;i<100;i++){
+    if(kind!=='rail')for(let i=0;i<100;i++){
       const x=rng()*224-112,z=rng()*216-108;
       if(kind==='air'&&x<0||p.launch&&x>0&&z<19)continue;
-      if(Math.abs(x)<(kind==='chip'||kind==='signal'?105:87)||kind==='rail'&&Math.abs(z+20)<23||
+      if(Math.abs(x)<(kind==='chip'||kind==='signal'?105:87)||
         p.code==='SFO'&&z<-88)continue;
       b.cyl(x,1.7,z,.17,.31,3.4,0x765544,6);b.cyl(x,5,z,.1,2.34,5+rng()*3,polar?0xe9f3ef:0x377763,7);
       solid(x,z,.55,.55);
@@ -274,14 +316,14 @@ Object.assign(SB,(()=>{
       if(airfield?.blocked(x,z,r)||blocks.some(o=>Math.abs(o.x-x)<r+o.w&&Math.abs(o.z-z)<r+o.d))return null;
       return airfield&&Math.abs(x+66)<6.4&&Math.abs(z)<104?.085:lab?lab.floor(x,z,r):.04;
     };
-    return {scene,floor,get parked(){return parked;},airfield,launchpad,lab,...interactive,spawn:p.entry,
+    return {scene,floor,concourse,get parked(){return parked;},airfield,launchpad,lab,...interactive,spawn:p.entry,
       platformStock(route,index){
         if(!parked)return;
         parked.userData.release();
         parked=SB.stationStock(p,route,index);scene.add(parked);showLine(route);
         this.roofs=null;
       },
-      dispose(){parked?.userData.release();lab?.dispose();SB.disposeScene(scene);}
+      dispose(){parked?.userData.release();district?.();lab?.dispose();SB.disposeScene(scene);}
     };
   }
   return {terminalSections,vehicleModel,roadBoard:board,steering,wheelYaw};

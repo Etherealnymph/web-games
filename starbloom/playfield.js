@@ -134,7 +134,7 @@ Object.assign(SB,(()=>{
       const p=g.service?.from||(g.mode==='train'?SB.stopById(g.route.from):name==='rail'?g.station||g.area:g.area);
       // Through traffic never hands control to a passing activity.
       const visible=name&&(g.service||g.route?.spot?.site===p||g.route?.id===p?.id||
-        g.mode==='train'||g.mode==='tour'||!g.route||g.route.remaining<8||!g.cruising&&g.route.kind==='road');
+        g.mode==='train'||g.mode==='tour'||g.route?.passage||!g.route||g.route.remaining<8||!g.cruising&&g.route.kind==='road');
       if(!visible||!p||!games[name]){
         if(session)dispose();
         return;

@@ -33,19 +33,18 @@ Object.assign(SB,(()=>{
 
   // Scatter relief in body coordinates, so landmarks rotate with the terrain.
   function terrain(o,index,compact){
-    const earth=o.id==='ocean',rng=R(index*8251),n=compact?900:1800;
+    const rng=R(index*8251),n=compact?900:1800;
     const mesh=new T.InstancedMesh(new T.DodecahedronGeometry(1),new T.MeshStandardMaterial({roughness:1,fog:false}),n);
     const node=new T.Object3D(),up=new V(0,1,0);
     mesh.count=0;
     for(let i=0;i<n;i++){
       const a=rng()*TAU,h=2*rng()-1,r=Math.sqrt(1-h*h);
-      if(earth&&!SB.earthGeo.land(a/TAU*360*SB.earthGeo.scale,-Math.asin(h)*180/Math.PI*SB.earthGeo.scale))continue;
       node.position.set(r*Math.sin(a),h,r*Math.cos(a));
       node.quaternion.setFromUnitVectors(up,node.position);
       const size=.003+.029*rng()**3;
-      node.scale.set(size,size*(earth?1.8:.35+rng()),size*.85);
+      node.scale.set(size,size*(.35+rng()),size*.85);
       node.updateMatrix();mesh.setMatrixAt(mesh.count,node.matrix);
-      mesh.setColorAt(mesh.count++,new T.Color(earth?(h>.72?0xe6ffff:rng()<.5?0x238c82:0x69b581):o.id==='mars'?0xc35732:0x9886a0).multiplyScalar(.6+rng()*.8));
+      mesh.setColorAt(mesh.count++,new T.Color(o.id==='mars'?0xc35732:0x9886a0).multiplyScalar(.6+rng()*.8));
     }
     o.sphere.add(mesh);
     // Hide relief from orbit, then reveal it over the last stretch of descent.
@@ -65,7 +64,7 @@ Object.assign(SB,(()=>{
       Object.assign(o,{id,name,radius,spin,shift:new V(),planet:false});
       if(pigment)o.sphere.material.uniforms.pigment.value.fromArray(pigment);
       o.g.scale.setScalar(radius);scene.add(o.g);items.push(o);
-      if((kind==='ROCK'&&id!=='moon')||kind==='OCEAN')o.terrainSeed=items.length;
+      if(kind==='ROCK'&&id!=='moon')o.terrainSeed=items.length;
       return o;
     }
     const sun=add('sun','太阳','STELLAR',92);
@@ -223,7 +222,8 @@ Object.assign(SB,(()=>{
         }
         if(o.terrainSeed&&!o.relief&&d<1.5*o.radius)terrain(o,o.terrainSeed,compact);
         if(o.relief)o.relief.visible=d<1.36*o.radius;
-        light.copy(sun.world).sub(o.world);
+        if(o===earth)SB.solar.illuminate(t*o.spin,light);
+        else light.copy(sun.world).sub(o.world);
         if(!light.lengthSq())light.set(-1,1,1);
         o.tick(t,light.normalize(),o.spin);
         if(o.arc)o.arc.quaternion.setFromUnitVectors(new V(0,0,1),delta.copy(pos).sub(o.world).normalize());

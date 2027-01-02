@@ -329,7 +329,7 @@ def riverbanks():
       'campus-data','scroll-data','landmarks','waterfront','geography'])require('./'+f);
     const G=SB.earthGeo;G.land=()=>true;
     SB.floods=JSON.parse(require('fs').readFileSync(0,'utf8'));
-    for(const f of ['highways-data','roads','rivers-data','waterways','railways'])require('./'+f);
+    for(const f of ['highways-data','roads','rivers-data','waterways','station-access','railways'])require('./'+f);
     const W=SB.waterways,quays=W.quays,roads=SB.earthRoads(),net=SB.railNetwork();
     const pages=quays.filter(q=>!['黄河口','长江口','壶口','三峡'].includes(q.name)).map(q=>{
       const {x,z,name}=q,w=['星落村渡口','成都码头'].includes(name)?4310:

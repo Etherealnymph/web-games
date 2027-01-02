@@ -13,12 +13,13 @@ Object.assign(SB,(()=>{
     m.frustumCulled=false;scene.add(m);
     const dummy=new T.Object3D();
     return (feet,route,height)=>{
-      m.visible=!!route&&(route.kind==='road'||route.kind==='water');
+      m.visible=!!route&&(route.kind==='road'||route.kind==='water'||route.onFoot);
       if(!m.visible)return;
       m.count=0;
       const {points,i}=route;let a=feet,d=5;
       for(let j=i;j<points.length&&m.count<14;j++){
         const next=points[j],len=distance(a,next);
+        if(next.motion)break;
         while(d<len&&m.count<14){
           const dx=(next.x-a.x)/len,dz=(next.z-a.z)/len,x=a.x+d*dx,z=a.z+d*dz;
           const y=height(x,z)??0;
@@ -135,6 +136,8 @@ Object.assign(SB,(()=>{
     const paces=[1,4,16,64,256,1024,4096];
     let pace=1;
     function travelPace(){
+      if(ride?.native){tourRate();return true;}
+      if(route?.onFoot){pace=pace===1?2:pace===2?4:1;msg('步行导航 ×'+pace);return true;}
       if(!cruise||!route||!['road','air','water'].includes(route.kind))return false;
       pace=paces[(paces.indexOf(pace)+1)%paces.length];
       msg(pace===1?'已恢复常速':'自动巡航 ×'+pace+' · 转弯、进站和靠岸时自动减速');
@@ -208,6 +211,11 @@ Object.assign(SB,(()=>{
       stream.refresh(point,0);
       const safe=stream.findPoint(point.x,point.z,.28,point.y);
       if(!safe||Math.abs(safe.y-point.y)>.53){msg('请稍候，站台尚未准备好');return false;}
+      if(train.detail)SB.blendGround?.(null,384);
+      // Back out through the same open vestibule. Leave the walking anchor
+      // on solid pavement so input or a quick save works throughout.
+      exitDoor=config.motion&&train.detail&&Math.hypot(safe.x-point.x,safe.z-point.z)<.16?
+        {point,time:0}:null;
       stream.railway.handover?.(train,stop);
       train.dispose();train=null;
       feet.copy(safe);bearing=point.bearing;
@@ -217,47 +225,209 @@ Object.assign(SB,(()=>{
     // A station forecourt can itself be on a bridge. Only the actual
     // platform (or a terminal stair) is off limits to road vehicles.
     function onDeck(p,v){
-      return p.halt?Math.abs(v.y-p.y-1.023)<.56:v.y>.28;
+      const a=SB.stationAccess(p);
+      return v.y>a.base+.37;
     }
-    function elevator(){
+    let pendingTrain=null,liftRide=null,liftExit=null,walkCamera=null,exitDoor=null;
+    function threshold(cam,door,k){
+      cam.position.x-=Math.sin(door.bearing)*1.92*k;
+      cam.position.z-=Math.cos(door.bearing)*1.92*k;
+      cam.position.y+=.22*k;
+    }
+    function dropPassage(){
+      if(pendingTrain){
+        // Cancelling at a gate or in a lift releases the train to the
+        // timetable. Do not remove it in front of waiting passengers.
+        stream.railway.handover(pendingTrain,route.passage);
+        pendingTrain.dispose();pendingTrain=null;
+      }
+      if(route?.passage){route=null;cruise=false;}
+    }
+    function stationWalk(p,side,leave=false,boarding=null){
+      const path=SB.stationPath(p,feet,side,boarding?.door,stream.floor,leave);
+      if(!path){
+        msg('请沿地面标线走到站厅或站台，再选择进站或出站');return false;
+      }
+      route=path;route.boardTrain=boarding;
+      velocity=speed=constant=stuck=0;pace=1;cruise=true;waiting=false;
+      msg(path.name+' · 方向键接管，G 调步速');return true;
+    }
+    function elevator(selected){
       const p=station();
-      if(!p||mode!=='walk')return false;
+      if(!p||mode!=='walk'||liftRide)return false;
+      dropPassage();
+      const a=SB.stationAccess(p),{u,v}=a.local(feet.x,feet.z);
+      const lift=a.lifts.find(l=>Math.abs(u-l.u)<3.7&&Math.abs(v-l.v)<1.72);
       const down=onDeck(p,feet);
-      let x=p.gate.x,z=p.gate.z,y=0;
-      if(p.halt){
-        const d=Math.sign(p.lift)*(down?Math.min(10,Math.abs(p.lift)-5.9):6.88);
-        x=p.x+Math.cos(p.bearing)*d;z=p.z-Math.sin(p.bearing)*d;
-        if(!down)y=p.y+1.023;
-      }else if(!down){
-        x=p.x;z=p.z-18.1;y=SB.railPlatform+1.023;
-      }else{x=p.x;z=p.z-3;}
-      // Keep both bumpers clear of the lift and avoid stopping in water.
-      let q=stream.findPoint(x,z,down?2.57:.28,y);
-      if(down&&p.halt&&(!q||stream.waterAt(q.x,q.z)||q.y>.24))
-        q=stream.findPoint(p.station.x,p.station.z,2.57);
-      if(down&&!q)q=stream.findPoint(x,z,.28,y);
-      if(!q||onDeck(p,q)===down)return false;
-      feet.copy(q);velocity=speed=0;
-      msg(down?'站外 · 沿公路离站':'站台 · 靠近停靠的列车，按 E 乘车');
+      return stationWalk(p,lift?.s||selected||Math.sign(u)||1,down);
+    }
+    function startService(trip,saved={},auto=false){
+      if(mode==='train'||liftRide)return false;
+      const p=station();
+      if(!p||mode!=='walk'||!trip)return false;
+      dropPassage();
+      let stock=saved.stock??chosenStock;
+      const offer=!saved.key&&stream.railway.passenger(p,feet);
+      if(offer&&offer.line.id===trip.line&&offer.forward!==trip.reverse&&(stock==null||offer.stock===stock)){
+        saved={...saved,key:offer.key};stock=offer.stock;
+      }
+      const reserved=saved.key?stream.railway.reserve(saved.key):
+        p===area()?stream.local?.parked?.userData.reserve(trip.line,stock):null;
+      const next=SB.railJourney(scene,trip,compact,msg,{...saved,stock,reserved},SB.solar?.hour??9);
+      // Reserve the actual consist in the Earth scene. The same rolling
+      // stock, bogies and working doors remain in place after boarding.
+      const door=next.platformDoor(saved.passenger?feet:null);
+      const side=Math.sign(SB.stationAccess(p).local(door.x,door.z).u);
+      if(!stationWalk(p,side,false,{trip,door,auto,passenger:saved.passenger})){
+        if(reserved)stream.railway.handover(next,p);
+        next.dispose();return false;
+      }
+      pendingTrain=next;
       return true;
+    }
+    function enterTrain(trip,active){
+      train?.dispose();train=active;chosenStock=null;
+      route=trip;mode='train';air=velocity=speed=bank=0;cruise=waiting=first=false;
+      railPose(0);
     }
     function embark(target,restoreFrom=null,saved={}){
       const stop=restoreFrom||station(),trip=SB.trainTrip(stop,target,saved.sections);
       if(!trip||mode==='train'&&!restoreFrom&&!atPlatform())return false;
-      train?.dispose();
-      train=SB.railJourney(scene,trip,compact,msg,{stock:chosenStock,...saved},SB.solar?.hour??9);
-      chosenStock=null;
-      route=trip;mode='train';air=velocity=speed=bank=0;cruise=waiting=first=false;
-      railPose(0);
+      if(!restoreFrom&&mode!=='train')return startService(trip,saved);
+      if(train){
+        // A new destination at a stop is a routing change. Keep the same
+        // vehicle, driver's desk, passenger seat and weather.
+        const {stock,weather,view,rate,seat}=train.save();
+        saved={stock,weather,view,rate,seat,...saved};
+        if(train.detail)SB.blendGround?.(null,train.survey.reverse===trip.reverse?350:770);
+      }
+      const reserved=train&&train.trip.trainId===saved.stock?train.releaseStock():undefined;
+      enterTrain(trip,SB.railJourney(scene,trip,compact,msg,{stock:chosenStock,...saved,reserved},SB.solar?.hour??9));
       return true;
     }
     function rideService(){
-      if(mode!=='walk')return false;
+      if(mode!=='walk'||route?.passage)return false;
       const p=stream.railway.passenger(station(),feet);
-      if(!p||!embark(p.to,p.from,{stock:p.stock,view:2,passenger:true,sections:[[p.line.id,p.to.id]]}))return false;
-      train.trip.dwell=Math.min(p.remaining,6);cruise=true;
-      msg('已上车 · '+p.line.name+'，下一站 '+p.to.name+' · A 接管，G 调倍率');
+      if(!p)return false;
+      const trip=SB.trainTrip(p.from,p.to,[[p.line.id,p.to.id]]);
+      if(!startService(trip,{key:p.key,stock:p.stock,view:2,passenger:true},true))return false;
+      pendingTrain.trip.dwell=Math.min(p.remaining,6);
       return true;
+    }
+    function atDoor(){
+      const info=route.boardTrain;
+      if(!info){
+        const leave=route.leave;
+        route=null;cruise=false;velocity=speed=0;
+        msg(leave?'站前广场 · F 上车':'已到站台 · E 上车，5 出站');return;
+      }
+      const {trip,auto,passenger}=info;
+      if(info.time==null)info.time=0;
+      if(info.time<1.33)return;
+      SB.blendGround?.(walkCamera);
+      enterTrain(trip,pendingTrain);pendingTrain=null;cruise=auto;
+      msg('已上车 · '+(passenger?'下一停靠站 ':'开往 ')+trip.name+
+        (auto?' · A 接管，G 调倍率':' · W 牵引，S 制动，A 自动，L 选停站'),2900);
+    }
+    function walkStation(dt,boost){
+      const rt=route;
+      if(!cruise&&!liftRide){dropPassage();return;}
+      let budget=dt*walkingPace(boost)*Math.min(pace,4);
+      if(rt.i>=rt.points.length){
+        const b=rt.boardTrain;
+        if(b){
+          b.time=(b.time||0)+dt;
+          bearing+=angle(b.door.bearing-bearing)*Math.min(1,dt*6.4);
+        }
+        atDoor();return;
+      }
+      while(budget>1e-6){
+        const goal=rt.points[rt.i];
+        if(goal.motion){
+          const m=liftRide=goal.motion,{to,duration,lift:l}=m;
+          m.elapsed+=dt*Math.min(pace,2);liftFrame(m);
+          rt.remaining=goal.left+Math.abs(to-feet.y);
+          const next=rt.points[rt.i+1];
+          if(next)bearing+=angle(towards(goal,next)-bearing)*Math.min(1,dt*3.8);
+          if(m.elapsed<duration+.84)return;
+          liftExit=l;liftRide=null;
+          if(rt.cancel){dropPassage();return;}
+          if(++rt.i===rt.points.length)atDoor();
+          return;
+        }
+        const d=distance(feet,goal),n=Math.min(budget,d);
+        if(d>.0005){
+          bearing+=angle(towards(feet,goal)-bearing)*Math.min(1,dt*6.3);
+          const ok=advance((goal.x-feet.x)*n/d,(goal.z-feet.z)*n/d,.28,false);
+          if(!ok){
+            if((rt.wait=(rt.wait||0)+dt)<1.9)return;
+            dropPassage();msg('前方有障碍，请沿站内指示步行');return;
+          }
+          rt.wait=0;budget-=n;
+        }
+        const left=distance(feet,goal);
+        rt.remaining=goal.left+left;
+        if(left>.0005)return;
+        if(++rt.i===rt.points.length){atDoor();return;}
+      }
+    }
+    // Save the intent and lift phase, never the generated point list. Build
+    // a fresh walk against live station walls and the reserved train on load.
+    function passageSnapshot(){
+      if(!route?.passage)return;
+      const b=route.boardTrain;
+      return {id:route.passage.id,side:route.side,leave:route.leave,pace,
+        lift:liftRide?{s:liftRide.lift.s,down:liftRide.to<liftRide.from,elapsed:liftRide.elapsed,cancel:!!route.cancel}:undefined,
+        board:b?{destination:b.trip.id,auto:!!b.auto,passenger:!!b.passenger,...pendingTrain.save(),
+          dwell:pendingTrain.trip.dwell,time:b.time||0}:undefined};
+    }
+    function restorePassage(p,data){
+      const stop=SB.stopById(data.id),a=SB.stationAccess(stop);
+      const {side,leave,lift,board}=data;
+      if(lift){
+        const l=a.lifts.find(q=>q.s===lift.s);
+        feet.copy(a.point(l.u,l.v,lift.down?a.top:a.base));
+      }else{
+        const safe=stream.findPoint(feet.x,feet.z,.28,p.y);
+        if(!safe)return false;
+        feet.copy(safe);
+      }
+      if(board){
+        const trip=SB.trainTrip(stop,SB.stopById(board.destination),board.sections);
+        if(!startService(trip,board,board.auto))return false;
+        pendingTrain.trip.dwell=board.dwell;
+        route.boardTrain.time=board.time;
+      }else if(!stationWalk(stop,side,leave))return false;
+      if(lift){
+        const m=route.points[route.i]?.motion;
+        if(!m||m.lift.s!==lift.s){
+          dropPassage();return false;
+        }
+        m.elapsed=lift.elapsed;liftRide=m;route.cancel=lift.cancel;
+        liftFrame(m);
+      }
+      pace=data.pace;
+      return true;
+    }
+    function liftFrame(m){
+      const {from,to,duration,lift:l}=m;
+      const t=clamp((m.elapsed-.42)/duration,0,1);
+      m.open=1-clamp(Math.min(m.elapsed,duration+.84-m.elapsed)/.42,0,1);
+      m.face=(to>from)===(t<.5)?l.entry:l.exit;
+      feet.y=from+(to-from)*t*t*(3-2*t);
+    }
+    function manualLift(){
+      if(liftRide||route||mode!=='walk')return;
+      const p=station();
+      if(!p){liftExit=null;return;}
+      const a=SB.stationAccess(p),{u,v}=a.local(feet.x,feet.z);
+      for(const l of a.lifts){
+        if(liftExit===l){
+          if(Math.abs(u-l.u)>2.1||Math.abs(v-l.v)>1.8)liftExit=null;
+          continue;
+        }
+        if(Math.abs(u-l.u)<.89&&Math.abs(v-l.v)<.73){elevator(l.s);return;}
+      }
     }
     let bankX,bankY,bankZ,bankArea,bankRot,bankMode,bankExit;
     function coastline(){
@@ -306,6 +476,7 @@ Object.assign(SB,(()=>{
       feet.set(p.x+where.x,p.y+.21,p.z+where.z);
       bearing=towards(p,next);
       ride.tilt=clamp(Math.atan2(next.y-p.y,3),-.56,.56);
+      if(ride.native)ride.sight=ride.native.pose(ride.s,ride.camera);
       if(ride.rail){
         ride.rail.track.userData.marker.value=ride.s;
         const sample=ride.rail.route.sample(ride.rail.route.driver.timeAt(ride.s));
@@ -342,13 +513,49 @@ Object.assign(SB,(()=>{
         }else if(best>37){msg('靠近校园地图上的橙色轨道即可乘坐');return false;}
       }
       ride={place,curve,stops,length,s:s%length,board,rail:local.rail};
+      if(local.platforms){
+        local.platforms(stream.local.floor);
+        ride.native=local;ride.camera=saved?.cab??0;
+        local.motion.reset();
+        if(!saved)local.motion.start();
+        tourRate(0,saved?.rideRate??1);
+      }
       route={kind:'campus',id:place.id,name:place.name,points:local.points,end:place.gate,length};
       mode='tour';air=velocity=speed=bank=0;cruise=!saved;waiting=false;first=saved?.first??true;
       tourPose();
-      if(saved?.cloudStop&&ride.rail)requestStop(saved.cloudStop);
+      if(saved?.cloudStop)requestStop(saved.cloudStop);
       return true;
     }
+    const tourSpeeds=[.5,1,1.5,2,50,80];
+    function tourRate(step=1,value){
+      if(!ride?.native)return;
+      const driver=ride.native.driver;
+      const k=tourSpeeds.indexOf(ride.rate??1);
+      const rate=ride.rate=value??tourSpeeds[(k+step+tourSpeeds.length)%tourSpeeds.length];
+      driver.fixed=rate>2;driver.assist=true;driver.mode=ride.camera;
+      if(driver.fixed)driver.constant=rate;
+      else driver.multiplier=rate;
+      if(step)msg('观光车 · '+(driver.fixed?rate+' km/h':'原速 ×'+rate)+' · 弯道自动减速');
+    }
     function requestStop(id){
+      if(ride?.native){
+        const {driver,motion}=ride.native;
+        if(!id&&motion.pending){
+          motion.cancel();ride.stop=null;msg('已取消预约，继续环游');return;
+        }
+        const stop=id&&ride.stops.find(o=>o.id===id);
+        if(id&&!stop)return;
+        motion.cancel();
+        const pending=motion.request(driver.timeAt(ride.s),true,!cruise);
+        if(stop){
+          const chosen=motion.stops.find(a=>a.index===ride.stops.indexOf(stop));
+          const gap=(chosen.d-ride.s+ride.length)%ride.length;
+          Object.assign(pending,chosen,{ahead:gap<.05?0:gap});
+        }
+        ride.stop=ride.stops[pending.index];
+        cruise=true;msg('已预约 · '+ride.stop.name+'　沿轨道 '+G.metres(pending.ahead));
+        return;
+      }
       if(!ride?.rail)return;
       const d=o=>(o.s-ride.s+ride.length)%ride.length;
       if(!id&&ride.stop){ride.stop=null;msg('已取消预约，继续沿轨道观光');return;}
@@ -359,12 +566,44 @@ Object.assign(SB,(()=>{
     function leaveTour(stop=null){
       const p=stop?stream.findPoint(ride.place.x+stop.x,ride.place.z+stop.z):stream.findPoint(feet.x,feet.z);
       if(!p){msg('这里没有下车空间，请沿轨道继续前进');return false;}
-      if(stop){bearing=stop.yaw;msg('已到站 · '+stop.name);}
+      SB.blendGround?.(null,540);
+      if(stop){bearing=stop.yaw;msg('已到站 · '+stop.name+(stop.gap>12?'　距景点 '+G.metres(stop.gap):''));}
       feet.copy(p);route=null;ride=null;velocity=speed=0;first=waiting=cruise=false;mode='walk';
       return true;
     }
     function tourStep(fly,brake,boost,dt){
       if(ride.board){ride.board.t+=dt;tourPose();return;}
+      if(ride.native){
+        const {driver,motion}=ride.native;
+        if(!dt){tourPose();return;}
+        if(brake||fly<0||!(cruise||fly>0)){
+          // Lift off and brake without snapping to the next waypoint.
+          const v=approach(velocity,0,(brake?28:14)*dt);
+          let d=(velocity+v)*dt*.5;
+          const stop=motion.pending;
+          if(stop){
+            d=Math.min(d,stop.ahead);stop.ahead-=d;
+            if(stop.ahead<.01){stop.ahead=0;stop.hold=.55;}
+          }
+          ride.s=(ride.s+d)%ride.length;
+          velocity=motion.speed=v;
+          if(!v)motion.start();
+          tourPose();return;
+        }
+        const lap=motion.lap,prior=driver.fixed,assist=driver.assist,limit=driver.constant;
+        if(boost){driver.fixed=true;driver.constant=112;driver.assist=false;}
+        const at=motion.advance(driver.timeAt(ride.s),dt,true);
+        if(boost){driver.fixed=prior;driver.assist=assist;driver.constant=limit;}
+        ride.s=driver.distance(at);velocity=motion.speed;
+        tourPose();
+        if(lap!==motion.lap)msg('已环行一周 · N 预约下一站，E 就近下车');
+        if(motion.landed){
+          const stop=ride.stop;
+          ride.stop=null;motion.landed=null;
+          if(!leaveTour(stop))motion.start();
+        }
+        return;
+      }
       let pace=13;
       if(ride.rail){
         const d=ride.rail.route.driver,t=d.timeAt(ride.s);
@@ -396,6 +635,7 @@ Object.assign(SB,(()=>{
       feet.set(G.wrap(p.x),0,clamp(p.z,-G.pole,G.pole));
       stream.refresh(feet,air);
       const a=area();
+      if(saved?.passage&&restorePassage(p,saved.passage)){shore=coastline();return;}
       if(mode==='tour'&&sightsee(saved))return;
       if(mode==='train'){
         embark(SB.stopById(saved.target.id),SB.stopById(saved.rail.from),saved.rail);
@@ -434,11 +674,13 @@ Object.assign(SB,(()=>{
         const t=saved.target;
         const site=!t.id&&G.at(t.x,t.z);
         let end=SB.stopById(t.id)||site?.spots?.concat(site.roadStops||[]).find(s=>s.x===t.x&&s.z===t.z)||t;
+        if(t.floorKey)end=stream.local?.floors?.stops.get(t.floorKey)||end;
         if(end===t&&site?.monument&&mode==='car')end={...t,site,street:true,name:site.name+' · 街道'};
         if(end.circuit&&saved.sailingTo)end={...end,sailingTo:saved.sailingTo};
         const pier=end.quay||end.landing;
         if(saved.connection&&end.landing&&mode==='car')end=pier.start;
-        if(saved.boarding&&pier?.walk)walkPier(pier);
+        if(saved.onFoot&&mode==='walk'&&stream.local?.walkTo)strollTo(end);
+        else if(saved.boarding&&pier?.walk)walkPier(pier);
         else plan(end,mode==='plane'?'air':mode==='ship'?'water':'road',false);
         const c=saved.connection;
         if(route&&c){
@@ -473,6 +715,56 @@ Object.assign(SB,(()=>{
       feet.copy(s.at);air=feet.y;
       bearing=-s.heading;bank=-s.roll;velocity=s.speed;
     }
+    // A walk follows the surveyed paths and stairs in the current district.
+    // It is also the final leg of a drive to a pedestrian-only site.
+    function strollTo(target,planned){
+      if(!stream.local?.walkTo||mode!=='car'&&mode!=='walk')return false;
+      const points=planned||stream.local.walkTo(feet,target);
+      if(!points?.length||distance(points.at(-1),target)>15||
+        target.floorKey&&Math.abs(points.at(-1).y-target.y)>.45)return false;
+      if(mode==='car'&&!change('walk'))return false;
+      let next=0;
+      const path=points.map(pt=>({x:pt.x,z:pt.z,y:pt.y}));
+      if(distance(path[0],feet)>.01)path.unshift(feet.clone());
+      if(path.length<2)return false;
+      for(let i=path.length-1;i>=0;i--){
+        if(path[i+1])next+=distance(path[i],path[i+1]);
+        path[i].left=next;
+      }
+      route={kind:'walk',onFoot:true,spot:target,points:path,i:1,end:path.at(-1),
+        name:target.name||'地图选点',length:next,remaining:next};
+      cruise=true;waiting=false;manoeuvre=null;constant=velocity=stuck=0;pace=1;
+      bearing=towards(feet,path[1]);
+      return true;
+    }
+    function footStep(dt,boost){
+      if(!cruise){route=null;return;}
+      let budget=dt*walkingPace(boost)*Math.min(pace,4);
+      while(budget>1e-6){
+        const goal=route.points[route.i];
+        const gap=distance(feet,goal),step=Math.min(budget,gap);
+        const tolerance=.0004;
+        if(gap>tolerance){
+          const dir=towards(feet,goal);
+          bearing+=angle(dir-bearing)*Math.min(1,dt*5.2);
+          const dx=(goal.x-feet.x)*step/gap,dz=(goal.z-feet.z)*step/gap;
+          const local=stream.local;
+          if(local?.stepOnCampus&&Number.isFinite(goal.y)){
+            local.stepOnCampus(feet,dx,dz);
+          }else advance(dx,dz,.28,true);
+          budget-=step;
+        }
+        const left=distance(feet,goal);
+        if(left>tolerance&&left>=gap-.00001){
+          if(!route.retried&&strollTo(route.spot)){route.retried=true;return;}
+          const name=route.name;
+          route=null;cruise=false;msg('前方无法通行 · 请步行绕行至 '+name);return;
+        }
+        route.remaining=left+goal.left;
+        if(left>tolerance)break;
+        if(++route.i===route.points.length){arrive();return;}
+      }
+    }
     function walkPier(pier,connection){
       const end=pier.walk,d=distance(feet,end);
       route={kind:'walk',id:'water-'+pier.port,boarding:true,connection,points:[feet.clone(),end],
@@ -480,6 +772,8 @@ Object.assign(SB,(()=>{
       cruise=true;bearing=towards(feet,end);
     }
     function change(next,yaw=0,rotor=false){
+      if(liftRide){msg('电梯到层后即可换乘');return false;}
+      if(route?.passage&&next!==mode)dropPassage();
       if(service)service.release();
       if(mode===next)return true;
       constant=0;
@@ -531,7 +825,8 @@ Object.assign(SB,(()=>{
         if(next==='car'&&mode==='walk'&&station()&&onDeck(station(),feet)){
           msg('请沿楼梯回到站前广场再上车');return false;
         }
-        const ground=stream.floor(feet.x,feet.z,next==='car'?.98:.28);
+        const ground=stream.floor(feet.x,feet.z,next==='car'?.98:.28,
+          mode==='car'&&next==='walk'&&stream.local?.campus?feet.y:0);
         if(ground==null&&mode!=='plane'&&!onSea()&&!atCourse()){msg('这里空间不足，请移到开阔处');return false;}
         if(mode==='plane'&&(ground==null||onSea()||atCourse()||air-ground>5)){
           if(next==='walk'){
@@ -545,7 +840,7 @@ Object.assign(SB,(()=>{
           const a=area(),leaving=a&&distance(a.gate,feet)<17;
           // A causeway or campus entrance faces into the destination. Start
           // on the visible road so accelerating drives past the welcome sign.
-          bearing=route?heading():a?.span&&Math.abs(feet.z-a.z)>1360?(feet.z>a.z?0:Math.PI):leaving&&(a.precinct?.relief||a.campus)?0:
+          bearing=route?heading():a?.span&&Math.abs(feet.z-a.z)>1360?(feet.z>a.z?0:Math.PI):leaving&&a.campus?a.campus.yaw||0:leaving&&a.precinct?.relief?0:
             leaving?(a.scroll||a.id==='bay'?Math.PI/2:Math.PI):yaw;
         }
       }
@@ -606,7 +901,17 @@ Object.assign(SB,(()=>{
       return end?.circuit?{...end,sailingTo:sailingTo()}:end;
     }
     function go(target,kind,yaw,option=null){
+      if(liftRide)return false;
+      if(route?.passage)dropPassage();
       pace=1;
+      if(kind==='walk'){
+        const dest=target.gate?{...target.gate,name:target.name,site:target}:target;
+        const path=option?.points;
+        if(strollTo(dest,path&&distance(feet,path[0])<.01?path:null)){
+          msg('沿步道前往 '+route.name+' · G 调速，方向键接管');return true;
+        }
+        msg('当前位置没有连通的步道');return false;
+      }
       if(option?.attraction&&kind==='water'){
         const q=option.pier,link={kind,target,landing:q};
         if(option.access.kind==='walk'){
@@ -649,6 +954,11 @@ Object.assign(SB,(()=>{
       }
       if(kind==='rail'){
         target=option?.stop||target;
+        if(mode==='car'&&!change('walk'))return false;
+        if(mode==='walk'){
+          const trip=SB.trainTrip(station(),target);
+          return startService(trip,{view:option?.passenger?2:0,passenger:!!option?.passenger},!option?.manual);
+        }
         if(!embark(target))return false;
         cruise=true;msg('开往 '+target.name+' · W / S 可接管列车');return true;
       }
@@ -680,7 +990,8 @@ Object.assign(SB,(()=>{
       constant=0;
       if(train?.walking)train.platform();
       if(mode==='train'&&train.ended){
-        embark(SB.stopById(route.from));cruise=true;msg('已发车 · 返回 '+route.name);return;
+        const {stock,weather,view,rate,seat}=train.save();
+        embark(SB.stopById(route.from),null,{stock,weather,view,rate,seat});cruise=true;msg('已发车 · 返回 '+route.name);return;
       }
       if(mode==='walk'&&route.kind==='walk'){cancel();return;}
       if(mode==='walk'&&!change('car'))return;
@@ -704,6 +1015,8 @@ Object.assign(SB,(()=>{
       msg(cruise?'自动驾驶 · G 调倍速，方向键接管':'已接管 · 导航保留');
     }
     function cancel(){
+      if(liftRide){route.cancel=true;msg('到层后结束导航');return;}
+      if(route?.passage){dropPassage();msg('已切换为步行');return;}
       constant=0;
       if(service){service.release();return;}
       if(trial.run){trial.stop();msg('已退出计时挑战');return;}
@@ -719,6 +1032,10 @@ Object.assign(SB,(()=>{
       constant=0;
       const destination=route?.name,spot=route?.spot,transfer=route?.transfer,connection=route?.connection;
       const parking=route?.walkTo,boarding=route?.boarding;
+      if(mode==='car'&&route?.foot&&spot&&cruise&&distance(feet,spot)>(spot.building?3:9)&&
+        strollTo(spot,distance(feet,route.foot[0])<.0004?route.foot:null)){
+        msg('已到停车点 · 步行 '+G.metres(route.length)+' 前往 '+spot.name);return;
+      }
       if(route?.via){
         if(spot.site===area()&&plan(spot,'road',cruise)){
           velocity=0;
@@ -917,16 +1234,16 @@ Object.assign(SB,(()=>{
     let manoeuvre=null;
     function turnAround(delta){
       const total=Math.abs(delta),sign=Math.sign(delta);
-      for(const rounds of [1,2,3]){
+      for(const rounds of [1,2,3,4]){
         const half=total/(2*rounds),beta=Math.asin(Math.sin(half)*.5);
         for(const start of [1,-1]){
           const legs=[];
           let x=feet.x,z=feet.z,a=bearing,blocked=false;
           for(let j=0;j<rounds;j++){
             for(const [arc,reverse] of [[half-beta,false],[2*beta,true],[half-beta,false]]){
-              const dir=reverse?-start:start,R=4.98;
+              const dir=reverse?-start:start,R=5.7;
               legs.push({dir,curvature:sign*dir/R,left:arc*R});
-              const n=Math.ceil(arc*R/.49),rot=sign*arc/n;
+              const n=Math.ceil(arc*R/.13),rot=sign*arc/n;
               for(let k=0;k<n;k++){
                 const d=dir*2*R*Math.sin(Math.abs(rot)*.5);
                 x-=Math.sin(a+rot/2)*d;z-=Math.cos(a+rot/2)*d;a+=rot;
@@ -940,6 +1257,33 @@ Object.assign(SB,(()=>{
         }
       }
       return null;
+    }
+    // Back out of a cul-de-sac when even a multi-point turn would catch
+    // the outside front corner. Trace the clear part of the route in
+    // reverse, then re-evaluate where there is room for the turn.
+    function reverseOut(){
+      const q=follow.cursor(route,feet);
+      const length=Math.min(q.left,11.5);
+      if(length<.4)return;
+      const goal=follow.ahead(q,length),aim=angle(towards(feet,goal)-bearing-Math.PI);
+      if(Math.abs(aim)>.88)return;
+      const steering=clamp(-2*Math.sin(aim)/length,-.175,.175);
+      let best=0,leg;
+      for(const curve of [steering,0,.064,-.064,.128,-.128,.177,-.177]){
+        for(let d=.12;d<=length;d+=.12){
+          const a=-d*curve,scale=Math.abs(a)<.0001?d:2*d*Math.sin(a*.5)/a;
+          const x=G.wrap(feet.x+Math.sin(bearing+a*.5)*scale),z=feet.z+Math.cos(bearing+a*.5)*scale;
+          const y=carGround(x,z,bearing+a);
+          if(y==null||onTraffic(x,y,z,bearing+a))break;
+          if(d<1.4)continue;
+          const pt=follow.ahead(q,d);
+          const score=d-distance(pt,{x,z})*2-4*Math.abs(angle(pt.yaw-bearing-a-Math.PI));
+          if(score>best){
+            best=score;leg={dir:-1,curvature:curve,left:d,parking:true};
+          }
+        }
+      }
+      if(leg)return [leg];
     }
     // Correct the path in confined districts using short, drivable arcs.
     // The centreline found by the public planner can clear a bollard while
@@ -998,11 +1342,11 @@ Object.assign(SB,(()=>{
       for(let n=0;n<1400&&queue.length;n++){
         const p=pop();
         if(p.cost>best.get(key(p))||p.cost>span*2.25+9)continue;
-        for(const dir of [1,-1])for(const curve of [0,.095,-.095,.184,-.184]){
+        for(const dir of [1,-1])for(const curve of [0,.095,-.095,.181,-.181]){
           let {x,z,y,yaw}=p,ok=true;
           // Match the bumper sweep of the slow parking manoeuvre. A
           // slanted courtyard wall can fall between coarser samples.
-          const checks=10,rot=step*dir*curve/checks,d=curve?2*Math.sin(rot*.5)/curve:dir*step/checks;
+          const checks=15,rot=step*dir*curve/checks,d=curve?2*Math.sin(rot*.5)/curve:dir*step/checks;
           for(let i=0;i<checks;i++){
             x-=Math.sin(yaw+rot*.5)*d;z-=Math.cos(yaw+rot*.5)*d;yaw+=rot;
             const h=carGround(x,z,yaw);
@@ -1036,6 +1380,7 @@ Object.assign(SB,(()=>{
       if(!manoeuvre&&done){arrive();return;}
       if(!manoeuvre&&Math.abs(delta)>1.15&&Math.abs(velocity)<.52){
         manoeuvre=turnAround(delta);
+        if(!manoeuvre&&route.spot?.site?.campus&&Math.abs(delta)>2.3)manoeuvre=reverseOut();
       }
       const gear=manoeuvre?.[0];
       let goal=action.target;
@@ -1080,14 +1425,25 @@ Object.assign(SB,(()=>{
         if(trafficHit&&(route.delay||0)<3.5){route.delay=(route.delay||0)+h;return;}
         stuck+=h;
         if(route.spot&&G.distance(feet,route.spot)<16){arrive();return;}
+        if(route.spot?.site?.campus&&distance(feet,route.end)<8&&strollTo(route.spot)){
+          msg('已停在路边 · 沿步道前往 '+route.name);return;
+        }
         // Re-plan from the actual pose if a shunt made progress but its
         // outside wheel met a kerb. Never retry at the same obstruction.
-        if(!route.lastBlock||distance(feet,route.lastBlock)>2){
-          route.lastBlock=feet.clone();
+        const campus=route.spot?.site?.campus;
+        const moved=route.lastBlock?distance(feet,route.lastBlock):Infinity;
+        if(moved>2||campus&&route.shunts<3&&(moved>.44||Math.abs(angle(bearing-route.blockYaw))>.22)){
+          route.shunts=moved>2?1:route.shunts+1;
+          route.lastBlock=feet.clone();route.blockYaw=bearing;
           manoeuvre=leaveObstruction();
           if(manoeuvre){stuck=0;return;}
         }
         if(stuck>.16){
+          // A long walking path is preferable to trying to drive through a
+          // garden gate. Continue only when a complete foot route exists.
+          if(campus&&distance(feet,route.spot)<270&&strollTo(route.spot)){
+            msg('前方道路狭窄 · 已靠边停车，步行 '+G.metres(route.length)+' 到 '+route.name);return;
+          }
           manoeuvre=null;cruise=false;stuck=0;
           msg('前方有障碍 · 请手动驶回公路');
         }
@@ -1335,6 +1691,11 @@ Object.assign(SB,(()=>{
       const flying=mode==='plane',rail=mode==='train';
       if(mode==='tour'){
         const view=first&&ride.sight;
+        if(view&&ride.native){
+          cam.position.set(ride.place.x+view.x,view.y,ride.place.z+view.z);
+          cam.rotation.set(clamp(pitch+view.pitch,-1.49,1.49),view.yaw+yaw,view.roll,'YXZ');
+          return;
+        }
         cam.rotation.set(clamp(pitch+(view?view.pitch:ride.tilt*.62-(first?.13:.34)),-1.34,1.1),
           (view?view.yaw:bearing)+yaw,0,'YXZ');
         cam.position.copy(feet);
@@ -1375,6 +1736,7 @@ Object.assign(SB,(()=>{
         // Retract before a wall, then lift the eye above the vehicle. A
         // shortened horizontal boom alone would end up inside the rear seat.
         const target=flying?2.18:1.41,n=flying?16:19;
+        const terminal=mode==='car'&&area()?.kind==='rail'?area():null;
         let free=1;
         if(!flying||air<185)for(let i=1;i<=n;i++){
           const t=i/n,u=G.wrap(feet.x+chase.x*t),v=feet.z+chase.z*t;
@@ -1382,7 +1744,10 @@ Object.assign(SB,(()=>{
           // can pass above its surface. Treat only solid banks as walls.
           const h=flying?sky.height(u,v,.32):
             mode==='ship'&&stream.waterAt(u,v)?stream.waterLevel(u,v):stream.floor(u,v,.2);
-          if(h==null||h+.26>feet.y+target+(Math.max(1.21,chase.y)-target)*t){
+          // The open doors are tall enough for a walker, but the chase
+          // camera would enter the overhead signage as the vehicle turns.
+          const door=terminal&&Math.abs(v-terminal.z+7.1)<.48&&Math.abs(u-terminal.x)<11.3;
+          if(door||h==null||h+.26>feet.y+target+(Math.max(1.21,chase.y)-target)*t){
             free=Math.max(.015,(i-1.2)/n);break;
           }
         }
@@ -1472,7 +1837,8 @@ Object.assign(SB,(()=>{
     }
     function walk(cam,turn,fly,yaw,pitch,dt,boost=false,rise=0,brake=false){
       turn=clamp(turn,-1,1);fly=clamp(fly,-1,1);
-      previous.copy(feet);clock+=dt;
+      previous.copy(feet);clock+=dt;walkCamera=cam;
+      if(liftRide){turn=fly=rise=0;brake=false;}
       if((cruise||waiting)&&(turn&&mode!=='train'&&mode!=='tour'||fly||rise||brake)){
         cruise=waiting=false;velocity=mode==='plane'&&!fixed?0:velocity;
       }
@@ -1480,6 +1846,8 @@ Object.assign(SB,(()=>{
       if(!cruise)pace=1;
       if(service)applyFlight(dt,turn,fly,rise,boost,brake);
       else if(mode==='car'||mode==='plane'||mode==='ship')advanced=vehicleStep(turn,fly,rise,brake,boost,dt);
+      else if(mode==='walk'&&route?.passage)walkStation(dt,boost);
+      else if(mode==='walk'&&route?.onFoot)footStep(dt,boost);
       else if(mode==='walk'&&route?.kind==='walk'){
         if(!cruise)route=null;
         else{
@@ -1498,10 +1866,10 @@ Object.assign(SB,(()=>{
       else{
         bearing=yaw;
         step.set(turn,0,-fly).clampLength(0,1).multiplyScalar(walkingPace(boost)*dt).applyAxisAngle(up,yaw);
-        if(step.lengthSq())advance(step.x,step.z,.28,true);
+        if(step.lengthSq()){advance(step.x,step.z,.28,true);manualLift();}
         updateRoad(dt);
       }
-      speed=mode==='train'?velocity:pace>1&&cruise?Math.abs(velocity):dt?G.distance(previous,feet)/dt:0;
+      speed=liftRide&&dt?Math.abs(previous.y-feet.y)/dt:mode==='train'||mode==='tour'&&ride?.native?velocity:pace>1&&cruise?Math.abs(velocity):dt?G.distance(previous,feet)/dt:0;
       stream.refresh(feet,air);
       if(advanced)feet.y=mode==='ship'?stream.waterLevel(feet.x,feet.z):above(feet.x,feet.z)??feet.y;
       trial.tick(area(),mode,previous,feet,dt);
@@ -1563,13 +1931,34 @@ Object.assign(SB,(()=>{
         shade.position.set(feet.x,(above(feet.x,feet.z)??0)+.064,feet.z);
         shade.rotation.set(grade,bearing,0,'YXZ');
       }
-      cameraPose(cam,yaw,pitch,dt);guide(feet,route,mode==='ship'?stream.waterLevel:above);
-      stream.tick(feet,mode,speed,yaw,pitch,cam,dt,null,bearing);
+      cameraPose(cam,yaw,pitch,dt);
+      if(exitDoor){
+        if(!config.motion||mode!=='walk'||distance(feet,exitDoor.point)>1.2||exitDoor.time>=1.19)exitDoor=null;
+        else{
+          exitDoor.time+=dt;
+          const strength=1-T.MathUtils.smoothstep(exitDoor.time,.1,1.19);
+          threshold(cam,exitDoor.point,strength*(1-T.MathUtils.smoothstep(distance(feet,exitDoor.point),.05,1.2)));
+        }
+      }
+      if(pendingTrain){
+        const b=route.boardTrain;
+        if(b.time)threshold(cam,b.door,T.MathUtils.smoothstep(b.time,.39,1.33));
+        pendingTrain.platformView(cam);
+      }
+      guide(feet,route,mode==='ship'?stream.waterLevel:above);
+      stream.tick(feet,mode,speed,yaw,pitch,cam,dt,pendingTrain,bearing,liftRide);
     }
     function guidance(){
       if(trial.run)return trial.hint(feet,bearing);
       if(!route)return null;
       if(mode==='tour'){
+        if(ride.native){
+          const {motion}=ride.native;
+          const next=motion.pending??motion.stops.find(o=>o.d>ride.s+1)??motion.stops[0];
+          const d=motion.pending?.ahead??((next.d-ride.s+ride.length)%ride.length);
+          return {instruction:motion.pending?(next.braking?'进站':'预约下车'):'途经',d,delta:0,
+            name:next.name,remaining:d,detail:next.name+' · 第 '+motion.lap+' 圈'};
+        }
         const a=ride.place,u=feet.x-a.x,v=feet.z-a.z;
         let spot,dist=Infinity;
         for(const p of ride.stops){
@@ -1579,6 +1968,12 @@ Object.assign(SB,(()=>{
         return {instruction:'附近',d:dist,delta:0,name:spot.name,remaining:route.remaining};
       }
       if(mode==='train')return train.hint();
+      if(route.passage){
+        const q=route.points[route.i],goal=q||route.end;
+        const course=(q?.motion||!q)?bearing:heading();
+        return {instruction:q?.label||'正在登车',d:Math.hypot(distance(feet,goal),goal.y-feet.y),
+          delta:angle(course-bearing),course,remaining:route.remaining,name:route.name};
+      }
       if(route.kind==='road'||route.kind==='water')return follow.turn(route,feet,bearing);
       const goal=route.points[route.i]||route.end;
       const d=distance(feet,goal),next=route.points[route.i+1];
@@ -1598,19 +1993,19 @@ Object.assign(SB,(()=>{
       return {instruction,d,delta:angle(heading()-bearing),remaining:route.remaining,name:route.name};
     }
     function save(){
-      const target=route?.connection?.landing?{id:'water-'+route.connection.landing.port}:route?.kind==='walk'&&!route.boarding?null:route?.spot?{x:route.spot.x,z:route.spot.z}:route?(route.id?{id:route.id}:route.end):null;
+      const target=route?.passage?null:route?.connection?.landing?{id:'water-'+route.connection.landing.port}:route?.kind==='walk'&&!route.boarding&&!route.onFoot?null:route?.spot?{x:route.spot.x,z:route.spot.z,floorKey:route.spot.floorKey}:route?(route.id?{id:route.id}:route.end):null;
       const link=route?.connection;
       const connection=link?{kind:link.kind,id:link.target.id,
         point:link.target.id?undefined:{x:link.target.x,z:link.target.z}}:undefined;
-      return {globe:2,mode,bearing,air,first,target,connection,sailingTo:sailingTo(),boarding:route?.boarding,fixed:mode==='plane'&&fixed||undefined,
+      return {globe:2,campusVersion:1,passage:passageSnapshot(),mode,bearing,air,first,target,connection,sailingTo:sailingTo(),boarding:route?.boarding,onFoot:route?.passage?undefined:route?.onFoot,fixed:mode==='plane'&&fixed||undefined,
         runway:mode==='plane'&&strip?.id||undefined,
         rail:mode==='train'?{from:route.from,distance:route.length-route.remaining,...train.save()}:undefined,
-        tour:mode==='tour'?ride.s:undefined,cloudStop:ride?.stop?.id,trial:trial.save()};
+        tour:mode==='tour'?ride.s:undefined,rideRate:ride?.rate,cab:ride?.camera,cloudStop:ride?.stop?.id,trial:trial.save()};
     }
     placeAt(initial,initial.saved);
     return {scene,body,feet,walk,above,clear,findPoint:stream.findPoint,chart:stream.chart,render(renderer,cam){return train?train.render(renderer,cam,stream):stream.render(renderer,cam);},
       change,go,autopilot,travelPace,get pace(){return pace;},cancel,save,guidance,startTrial,toggleSpeed,elevator,rideService,
-      get platformTrain(){return mode==='walk'?stream.railway.passenger(station(),feet):null;},
+      get platformTrain(){return mode==='walk'&&!route?.passage?stream.railway.passenger(station(),feet):null;},
       get constant(){return mode==='car'?constant:0;},
       get aircraft(){return fixed?'plane':'helicopter';},get airPhase(){return phase;},get airLabel(){return phaseLabel();},
       clearance(x,z,r){return sky.height(x,z,r);},
@@ -1623,13 +2018,31 @@ Object.assign(SB,(()=>{
       },
       weatherRail(){if(train){const h=train.weather();if(SB.solar)SB.solar.hour=h;}},
       stroll(){if(train){cruise=false;train.platform();}},
-      requestStop,get cloudStop(){return ride?.stop;},
+      requestStop,tourRate,get tourSpeed(){return ride?.rate;},
+      get tourView(){return ride?.native?first?ride.camera?'前向':'导览':'跟车':null;},
+      get cloudStop(){return ride?.stop;},
       adoptFlight,get service(){return service;},get cockpit(){return first;},
       get trial(){return trial.run;},get course(){return trial.offer(stream,feet);},
-      preview(target){return roadPlan(feet,target);},
+      strollTo,
+      preview(target){
+        const leg=roadPlan(feet,target);
+        if(!leg?.foot)return leg;
+        const points=leg.points.concat(leg.foot.slice(1));
+        return {...leg,lastCar:leg.points.length-1,points};
+      },
       previewWater(target){return mode==='ship'||mode==='walk'&&shore?W.route(mode==='ship'?feet:shore,target):null;},
       waterAt:stream.waterAt,
-      view(){if(train)train.camera();else if(['car','plane','ship','tour'].includes(mode))first=!first;},
+      view(){
+        if(['car','plane','ship','tour'].includes(mode))SB.blendGround?.(null,365);
+        if(train)train.camera();
+        else if(ride?.native){
+          if(!first){first=true;ride.camera=0;}
+          else if(!ride.camera)ride.camera=1;
+          else first=false;
+          ride.native.driver.mode=ride.camera;tourPose();
+          msg('观光视角 · '+(first?ride.camera?'看向前方':'原作导览':'跟车'));
+        }else if(['car','plane','ship','tour'].includes(mode))first=!first;
+      },
       get station(){return mode==='train'&&!atPlatform()?null:station();},
       get shore(){return !!shore;},
       get riverName(){
@@ -1659,7 +2072,7 @@ Object.assign(SB,(()=>{
         if(!map?.undo())return false;
         map.roofs=null;return true;
       },
-      dispose(){train?.dispose();stream.dispose();SB.disposeScene(scene);}
+      dispose(){pendingTrain?.dispose();train?.dispose();stream.dispose();SB.disposeScene(scene);}
     };
   }
   return {earthWorld};

@@ -38,9 +38,18 @@ Object.assign(SB,(()=>{
       const h=name==='pine'?6.33:name==='canopy'?5.97:3.99;
       put(x-1.89*s,z-1.89*s,x+1.89*s,z+1.89*s,y+h*s,y);
     }
+    const packed=p.campus?.clearance,ceiling=new Map();
+    function surveyed(k){
+      if(!packed?.[k])return;
+      if(ceiling.has(k))return ceiling.get(k);
+      const bytes=SB.unzipSurvey(packed[k]);
+      if(ceiling.size===96)ceiling.delete(ceiling.keys().next().value);
+      ceiling.set(k,bytes);
+      return bytes;
+    }
     map.scene.updateWorldMatrix(true,true);
     inv.copy(map.scene.matrixWorld).invert();
-    map.scene.traverseVisible(o=>{
+    function project(o){
       const geom=o.geometry,attr=geom?.attributes?.position;
       if(o.userData.cityShell||o.userData.cloud||!o.isMesh||!attr||geom.type==='TorusGeometry'||o.material?.side===T.BackSide)return;
       // The player's boat and wake depart with them. Baking either into the
@@ -67,17 +76,54 @@ Object.assign(SB,(()=>{
         if(top<.32)continue;
         put(Math.min(a.x,b.x,c.x),Math.min(a.z,b.z,c.z),Math.max(a.x,b.x,c.x),Math.max(a.z,b.z,c.z),top,Math.min(a.y,b.y,c.y));
       }
-    });
+    }
+    // Register the original static batches without rasterising millions of
+    // triangles on first boarding. A query pays only for the batches near
+    // its flight path. A batch straddling blocks is still drawn just once.
+    const waiting=map.native&&new Map();
+    if(map.native){
+      const {cells,trees,east,north,height,world,root}=map.native;
+      // Campus polygons can be culled or unloaded when a pilot turns.
+      // Project permanent meshes regardless of the current camera. Tree
+      // crowns have a persistent footprint even outside their draw radius.
+      for(const {mesh,x,z,r} of cells){
+        if(mesh.userData.group==='rail'||mesh.geometry.isInstancedBufferGeometry)continue;
+        const u=east(x,z),v=north(x,z);
+        const l=Math.max(0,col(u-r))>>6,s=Math.min(w-1,col(u+r))>>6;
+        const t=Math.max(0,row(v-r))>>6,b=Math.min(h-1,row(v+r))>>6;
+        const job={mesh};
+        for(let j=t;j<=b;j++)for(let i=l;i<=s;i++){
+          const k=j*stride+i;
+          if(!waiting.has(k))waiting.set(k,[]);
+          waiting.get(k).push(job);
+        }
+      }
+      for(const m of map.scene.children)if(m!==root)m.traverseVisible(project);
+      for(const {x,z,h,w,base} of trees){
+        if(!world.includes(x,z,1)||world.approach(x,z,5.9))continue;
+        const u=east(x,z),v=north(x,z),y=height+(base||0),r=Math.max(.34,.28*h*w);
+        put(u-r,v-r,u+r,v+r,y+h,y);
+      }
+    }else map.scene.traverseVisible(project);
     return (x,z,r,fromY)=>{
       const x0=Math.max(0,col(x-r)),x1=Math.min(w-1,col(x+r));
       const z0=Math.max(0,row(z-r)),z1=Math.min(h-1,row(z+r));
       let mask=0,high=0;
       for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;){
+        const id=(j>>6)*stride+(i>>6),jobs=waiting?.get(id);
+        if(jobs){
+          waiting.delete(id);
+          for(const job of jobs)if(job.mesh){project(job.mesh);job.mesh=null;}
+        }
         const page=block(i,j,false),end=Math.min(x1+1,(i|63)+1);
-        if(!page){i=end;continue;}
+        const part=packed&&surveyed(id);
+        if(!page&&!part){i=end;continue;}
         for(let k=(j&63)*64+(i&63);i<end;k++,i++){
-          mask|=page.decks[k];
-          high=Math.max(high,page.grid[k]);
+          if(page){mask|=page.decks[k];high=Math.max(high,page.grid[k]);}
+          if(part){
+            high=Math.max(high,(part[k]+256*part[k+4096])*.125);
+            mask|=part[k+8192]|(part[k+12288]<<8)|(part[k+16384]<<16)|(part[k+20480]<<24);
+          }
         }
       }
       if(fromY!=null){

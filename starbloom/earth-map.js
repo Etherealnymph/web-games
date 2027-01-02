@@ -6,6 +6,8 @@ Object.assign(SB,(()=>{
   for(const name of groups)layer.add(new Option(name,name));
   const camera={w:1,h:1,k:1,x:0,z:0},pointers=new Map();
   let fitting=null,session,chosen,preview,shown=[],hits=[],result=0,ratio=1,drag=null,frame=0,labels=[],minZoom=0,hover='',moved=false;
+  let directory=null,level=0,rooms=[];
+  const maxZoom=()=>directory?22:6;
   const px=p=>({x:camera.w/2+(p.x-camera.x)*camera.k,y:camera.h/2+(p.z-camera.z)*camera.k});
   const xy=(u,v)=>({x:clamp(camera.x+(u-camera.w/2)/camera.k,-G.width/2,G.width/2-.01),z:clamp(camera.z+(v-camera.h/2)/camera.k,-G.pole,G.pole)});
   const position=p=>p.gate||p;
@@ -14,7 +16,7 @@ Object.assign(SB,(()=>{
     return Number(!!log?.flag0)+Number(!!log?.flag1)+Number(!!log?.flag2);
   };
   function constrain(){
-    const v=camera;v.k=clamp(v.k,minZoom,6);
+    const v=camera;v.k=clamp(v.k,minZoom,maxZoom());
     const a=Math.max(0,G.width/2-v.w/(2*v.k)),b=Math.max(0,G.pole-v.h/(2*v.k));
     v.x=clamp(v.x,-a,a);v.z=clamp(v.z,-b,b);
   }
@@ -29,7 +31,7 @@ Object.assign(SB,(()=>{
   }
   function zoom(k,u=camera.w/2,v=camera.h/2){
     fitting=null;
-    const a=xy(u,v);camera.k=clamp(k,minZoom,6);
+    const a=xy(u,v);camera.k=clamp(k,minZoom,maxZoom());
     camera.x=a.x-(u-camera.w/2)/camera.k;camera.z=a.z-(v-camera.h/2)/camera.k;
     constrain();request();
   }
@@ -124,6 +126,34 @@ Object.assign(SB,(()=>{
     const trip=rail?SB.trainTrip(from,link.target):SB.waterways.route(from,link.target);
     return trip&&{...trip,access,origin:from,stop:link.target};
   }
+  // Past and predicted tracks use the same rotating frame as the globe.
+  // Split the line at ±180° instead of drawing a chord across the map.
+  function track(orbit){
+    if(camera.k>.003)return;
+    const {points,current}=orbit;
+    c.save();c.lineCap='round';c.lineJoin='round';
+    let a=points[0],last=px(a);
+    const lineTo=v=>c.lineTo(v.x,v.y);
+    for(const past of [true,false]){
+      c.beginPath();c.moveTo(last.x,last.y);
+      for(let i=past?1:points.indexOf(current)+1;i<points.length;i++){
+        const b=points[i],v=px(b);
+        if(Math.abs(a.x-b.x)<G.width/2)lineTo(v);
+        else{
+          const d=G.wrap(b.x-a.x);
+          const x=Math.sign(a.x)*G.width/2,z=a.z+(b.z-a.z)*(x-a.x)/d;
+          lineTo(px({x,z}));
+          const edge=px({x:-x,z});c.moveTo(edge.x,edge.y);lineTo(v);
+        }
+        last=v;a=b;
+        if(b===current)break;
+      }
+      c.lineWidth=4.6;c.strokeStyle='#062035b3';c.stroke();
+      c.lineWidth=2.1;c.strokeStyle=past?'#b3cded':'#7bfbdd';
+      c.setLineDash(past?[4,5]:[]);c.stroke();c.setLineDash([]);
+    }
+    c.restore();
+  }
   function draw(){
     frame=0;if(!panel.open||!session)return;
     c.setTransform(ratio,0,0,ratio,0,0);
@@ -136,6 +166,16 @@ Object.assign(SB,(()=>{
     $('mapCredit').hidden=k<=.1||!(k>=.19&&SB.nearBanks(camera.x,camera.z,w/(2*k)+90,h/(2*k)+90))&&!G.places.some(p=>(p.campus||p.precinct?.native||p.monument&&!p.span)&&Math.abs(camera.x-p.x)<p.rx+w/(2*k)
       &&p.z-p.north<camera.z+h/(2*k)&&p.z+p.south>camera.z-h/(2*k));
     const now=px(current);
+    if(session.orbit)track(session.orbit);
+    const floors=directory&&k>.68&&G.at(camera.x,camera.z)===directory.p;
+    $('floorPicker').hidden=!floors;
+    const deck=floors&&level&&k>1.55;
+    if(floors){
+      $('floorLess').disabled=level===0;
+      $('floorMore').disabled=level>=directory.top;
+      $('floorToggle').textContent=level?level+' 层':'楼层图';
+      if(deck)directory.draw(c,camera,level);
+    }
     if(route?.access)A.path(c,camera,route.access,current);
     A.path(c,camera,route,route?.access?route.points[0]:current);
     const transfers=[];
@@ -155,7 +195,7 @@ Object.assign(SB,(()=>{
     const busy=[],occupied=new Set(),pins=[];
     hits=[];labels=[];
     const at=canvas.getBoundingClientRect();
-    for(const item of [$('mapKey'),$('mapHint'),$('mapPlans')]){
+    for(const item of [$('mapKey'),$('mapHint'),$('mapPlans'),$('floorPicker')]){
       if(item.hidden||!item.offsetHeight)continue;
       const a=item.getBoundingClientRect();
       labels.push({l:a.left-at.left-4,r:a.right-at.left+4,t:a.top-at.top-2,b:a.bottom-at.top+2});
@@ -172,12 +212,36 @@ Object.assign(SB,(()=>{
       labels.push({l:x-7,r:x+7,t:y-7,b:y+7});
       placeLabel(p,x,y,p.name,true,false);
     }
+    // Through stations remain visible on both a route preview and the
+    // active journey, even at scales at which other town pins are grouped.
+    const marked=new Set();
+    if(camera.rail){
+      const itinerary=route?.kind==='rail',live=itinerary&&route===world?.route&&world.railway;
+      const list=itinerary?route.marks:layer.value==='铁路'&&!search.value.trim()?SB.railNetwork().halts.map(p=>({p})):[];
+      for(const [i,{p,s}] of list.entries()){
+        if(p===priority||transfers.includes(p))continue;
+        const stop=itinerary&&(!i||i===list.length-1||(live?live.dispatch.stops(i):list[i].reverse));
+        if(!itinerary&&k>.00068)continue;
+        const {x,y}=px(p);
+        if(x<0||x>w||y<0||y>h)continue;
+        const past=live&&s<live.position-.1;
+        const radius=stop?5.6:itinerary?3.95:k>.00018?2.6:1.6;
+        c.beginPath();c.arc(x,y,radius,0,2*Math.PI);
+        c.fillStyle=past?'#456476':stop?'#97f5d4':'#12293c';c.fill();
+        c.lineWidth=stop?1.9:1.65;c.strokeStyle=stop?'#163e43':past?'#a5bed0':'#ffce79';c.stroke();
+        marked.add(p);
+        hits.push({p,x,y,big:!!stop,railLabel:itinerary?
+          p.name+(past?' · 已过':stop?i?' · 停靠':' · 始发':' · 通过'):k>.00022?p.name:''});
+        if(itinerary||k>.00022)busy.push({x,y});
+      }
+    }
     for(const p of candidates){
+      if(marked.has(p))continue;
       if(p.water&&p!==chosen&&layer.value!=='水路'&&!search.value.trim()&&k<.001)continue;
       const icon=chosen?.site===p?chosen:p;
       const selected=p===priority||icon===chosen;
       if(!selected&&tripView&&k<.21){
-        if(route.kind==='rail'&&(!p.lines||k<.00056&&p.halt||!route.marks.some(m=>m.p===p)))continue;
+        if(route.kind==='rail'&&(!p.lines||!route.marks.some(m=>m.p===p)))continue;
         if(route.kind==='water'&&!p.quay)continue;
         if(route.kind==='air'&&(p.kind!=='air'||k<.0001))continue;
         if(route.kind==='road'&&p.priority<(k<.00028?7:4))continue;
@@ -209,7 +273,11 @@ Object.assign(SB,(()=>{
       c.lineWidth=1.8;c.strokeStyle='#8effd7';c.beginPath();c.arc(x,y,11,0,Math.PI*2);c.stroke();
       c.beginPath();c.moveTo(x-16,y);c.lineTo(x+16,y);c.moveTo(x,y-16);c.lineTo(x,y+16);c.stroke();
     }
-    for(const {p,x,y,big,selected} of hits){
+    for(const {p,x,y,big,selected,railLabel} of hits){
+      if(railLabel!==undefined){
+        if(railLabel)placeLabel(p,x,y,railLabel,big,false);
+        continue;
+      }
       if(p===session.goal&&!chosen)continue;
       if(!big&&k<.00074&&p.priority<6)continue;
       const name=p.monument&&(layer.value==='待取景'||k>.18)?p.name+' '+stamps(p)+'/3':
@@ -220,15 +288,21 @@ Object.assign(SB,(()=>{
       const local=G.nearby(camera.x,camera.z,Math.max(w,h)*.57/k);
       for(const area of local){
         if((layer.value!=='全部'||search.value.trim())&&!shown.includes(area))continue;
+        if(deck&&area===directory.p)continue;
         const spots=area.spots.length?area.spots:area===world?.area&&world?.stops?world.stops.map(s=>
           ({x:area.x+s.x,z:area.z+s.z,name:s.name,site:area,note:area.name})):[];
         for(const spot of area.roadStops?spots.concat(area.roadStops):spots){
+          if(spot.place!=null&&k<(spot.building?.94:1.6))continue;
           if(spot===chosen||area.monument&&spot===area.spots[0]||
             !chosen&&session.goal&&G.distance(spot,session.goal)*k<8)continue;
           const {x,y}=px(spot);
           if(x<5||y<5||x>w-5||y>h-5)continue;
           const stamp=area.monument&&!spot.street,done=stamp&&session.journal?.[area.id]?.['flag'+spots.indexOf(spot)];
-          if(stamp||spot.street){
+          if(spot.building){
+            c.fillStyle='#162e42';c.fillRect(x-6,y-6,12,13);
+            c.strokeStyle='#9cefe2';c.lineWidth=1.8;
+            c.strokeRect(x-3.6,y-4.1,7.2,9);c.fillStyle='#fff';c.fillRect(x+.3,y,1.8,1.8);
+          }else if(stamp||spot.street){
             c.beginPath();c.arc(x,y,4,0,Math.PI*2);
             c.fillStyle=spot.street?'#ffdb86':done?'#6ff4c4':'#ffe59d';c.fill();
             c.strokeStyle='#152f3d';c.lineWidth=1.5;c.stroke();
@@ -238,17 +312,18 @@ Object.assign(SB,(()=>{
         }
       }
     }
+    if(deck)directory.labels(c,camera,level,hits,chosen,labels);
     if(chosen?.site&&!hits.some(h=>h.p===chosen)){
       const {x,y}=px(chosen);
       placeLabel(chosen,x,y,chosen.name,true,true);
     }
     if(camera.water||camera.rail)traceLabels(camera.water,now);
-    if(now.x>-25&&now.x<w+25&&now.y>-25&&now.y<h+25)A.player(c,now.x,now.y,world?.bearing||0);
+    if(now.x>-25&&now.x<w+25&&now.y>-25&&now.y<h+25)A.player(c,now.x,now.y,session.orbit?.bearing??world?.bearing??0);
     const scale=k/Math.max(.05,k>.15?1:Math.cos(camera.z/G.scale*Math.PI/180));
     const unit=10**Math.floor(Math.log10(105/scale));
     const tick=[5,2,1].find(d=>d*unit*scale<112)*unit;
     $('mapScale').style.width=Math.round(tick*scale)+'px';$('mapScale').textContent=G.metres(tick);
-    $('zoomIn').disabled=k>5.999;$('zoomOut').disabled=k<=minZoom*1.001;
+    $('zoomIn').disabled=k>maxZoom()-.001;$('zoomOut').disabled=k<=minZoom*1.001;
     canvas.dataset.zoom=k.toFixed(6);
     $('globalView').setAttribute('aria-pressed',String(k<=minZoom*1.001));
   }
@@ -257,7 +332,9 @@ Object.assign(SB,(()=>{
       Math.hypot(a.x-u,a.y-v)-Math.hypot(b.x-u,b.y-v))[0];
     const pin=selected?.p||labels.find(a=>a.p&&u>=a.l&&u<=a.r&&v>=a.t&&v<=a.b)?.p;
     if(pin)return pin;
-    const tap=xy(u,v),radius=clamp(8/camera.k,3,3100);
+    const tap=xy(u,v);
+    if(level&&directory&&camera.k>1.55){const door=directory.pick(tap,level);if(door)return door;}
+    const radius=clamp(8/camera.k,3,3100);
     if(layer.value==='水路'||layer.value==='全部'&&camera.k>.026){
       const pier=SB.waterways.pier(tap.x,tap.z,Math.min(3,radius));
       if(pier)return SB.waterways.index.get('water-'+pier.port);
@@ -297,8 +374,8 @@ Object.assign(SB,(()=>{
     const at=xy(u,v),road=SB.earthRoads().nearest(at.x,at.z);
     if(road.d*camera.k<=8)return {x:road.x,z:road.z,name:'公路选点',category:'公路',note:'沿道路行驶'};
   }
-  const planButtons={road:$('mapDrive'),rail:$('mapTrain'),water:$('mapBoat'),air:$('mapFly')};
-  const names={road:'公路',rail:'铁路',water:'水路',air:'航空'};
+  const planButtons={walk:$('mapWalk'),road:$('mapDrive'),rail:$('mapTrain'),water:$('mapBoat'),air:$('mapFly')};
+  const names={walk:'步行',road:'公路',rail:'铁路',water:'水路',air:'航空'};
   const plans=$('mapPlans');
   let routes={};
   function showPlan(kind,fit=false){
@@ -326,10 +403,14 @@ Object.assign(SB,(()=>{
       brief=access+' · 向'+compass+'航行 '+distance;
       note=(via?access+' · ':'')+'向'+compass+'航行 '+distance+
         (active.gap>12?' · 靠岸后距选点 '+G.metres(active.gap):' · 沿蓝色航线行驶');
+    }else if(kind==='walk'){
+      brief='向'+compass+'步行 '+distance+(active.gap>3?' · 距选点 '+G.metres(active.gap):'');
+      note=chosen?.building?'沿黄线到楼门 · 按 6 入楼':'沿黄线步行 · G 调速，方向键接管';
     }else if(kind==='road'){
-      brief=active.blocked?'请先手动驶回公路':'向'+compass+'行驶 '+distance+(active.via?' · 到入口后规划内部路线':
+      const walk=active.foot&&G.metres(G.mileage(active.foot));
+      brief=walk?'先驾车，再步行 '+walk+' · 全程 '+distance:active.blocked?'请先手动驶回公路':'向'+compass+'行驶 '+distance+(active.via?' · 到入口后规划内部路线':
         active.gap>4?' · 还需步行 '+G.metres(active.gap):' · 可开启自动驾驶');
-      note=active.blocked?'请先手动驶回公路':'向'+compass+'驶入公路 · '+distance+
+      note=walk?'向'+compass+'出发 · R 自动驾驶，停车后沿黄线步行 '+walk:active.blocked?'请先手动驶回公路':'向'+compass+'驶入公路 · '+distance+
         (active.walkTo?' · F 下车步行至栈桥，E 登艇':' · R 自动驾驶');
     }else{
       if(active.runway){
@@ -341,10 +422,11 @@ Object.assign(SB,(()=>{
     }
     $('mapHint').textContent=note;
     $('atlasGuide').textContent=brief;
-    const detail=active.access?.walkTo?'沿栈桥步行 '+G.metres(active.access.gap)+'，到水边自动换艇':active.walkTo?'下车后沿栈桥步行 '+G.metres(active.gap):kind==='road'?(active.via?'到入口后规划内部路线':active.gap>4?'下车后距选点 '+G.metres(active.gap):''):
+    const detail=active.foot?'停车后步行 '+G.metres(G.mileage(active.foot)):active.access?.walkTo?'沿栈桥步行 '+G.metres(active.access.gap)+'，到水边自动换艇':active.walkTo?'下车后沿栈桥步行 '+G.metres(active.gap):kind==='road'?(active.via?'到入口后规划内部路线':active.gap>4?'下车后距选点 '+G.metres(active.gap):''):
       kind==='water'&&active.gap>12?'上岸后距选点 '+G.metres(active.gap):
       kind==='rail'&&active.gap>30?'下车后距选点 '+G.metres(active.gap):'';
-    $('atlasDetail').textContent=[chosen?.note,detail||'直线 '+G.metres(G.range(session.current,position(chosen)))].filter(Boolean).join('　');
+    const site=chosen?.site||chosen;
+    $('atlasDetail').textContent=[SB.dockingLog(site,session.journal?.[site?.id]),chosen?.note,detail||'直线 '+G.metres(G.range(session.current,position(chosen)))].filter(Boolean).join('　');
     if(fit)fitRoute([...(active.access?.points||[]),...active.points,position(chosen)]);
     request();
   }
@@ -357,12 +439,14 @@ Object.assign(SB,(()=>{
     const {current,world,cleared,liberated}=session,query=search.value.trim();
     const point=p?position(p):current,local=G.at(point.x,point.z),place=p?.name?p:local;
     const dist=G.range(current,point);
-    const here=!p||dist<1;
+    const here=!p||dist<1&&!(p.floorKey&&Math.abs(current.y-p.y)>.4);
+    if(p?.level)level=p.level;
     const locked=world?.mode==='train'&&!world.station;
     const none=!shown.length&&(query||layer.value!=='全部');
     routes=none||here?{}:SB.travelOptions(world,p,layer.value);
-    const {road,water,rail:train,air}=routes;
+    const {walk,road,water,rail:train,air}=routes;
     const defaultKind=train&&(layer.value==='铁路'||p.lines||world.mode==='train')?'rail':
+      walk&&(!road||p.building||world.mode==='walk'&&walk.length<450)?'walk':
       road?.walkTo&&water?.access&&road.length<water.access.length?'road':
       water&&(world.mode==='ship'||layer.value==='水路'||p.water)?'water':road?'road':train?'rail':water?'water':'air';
     for(const b of plans.children){
@@ -381,20 +465,21 @@ Object.assign(SB,(()=>{
     $('atlasGuide').textContent='';
     $('atlasName').textContent=none?'没有匹配地点':place?.name||G.describe(point);
     $('atlasName').dataset.id=place?.id||'';
-    const kind=p?.street?'公路':p?.site?(p.site.campus?'校园地标':p.site.monument?'观景点':'区域地标'):
+    const kind=p?.floorKey?'楼内步行':p?.site?.campus?p.site.name+(p.building?' · 楼宇入口':' · 地标'):p?.building?'楼宇入口':p?.street?'公路':p?.site?(p.site.campus?'校园地标':p.site.monument?'观景点':'区域地标'):
       p&&!p.gate?p.category||'自由选点':place?.category||'自由选点';
     const site=place?.site||place;
+    if(p&&site?.campus)SB.warmCampus(site);
     const record=session.journal?.[site?.id],wins=(record?.wins||0)+(record?.medals||0);
     const notes=[kind,cleared.has(site?.id)?'已守护':'',liberated.has(site?.id)?'已攻克':site?.city?'可攻城':'',
       site?.monument?'已取景 '+stamps(site)+'/3':wins&&!site.city?'完成 '+wins+' 次':''];
-    $('atlasType').textContent=none?'搜索':(here?(world?'当前位置':'预计落点')+'  ·  ':'')+notes.filter(Boolean).join('  ·  ')+'  ·  '+G.format(point);
+    $('atlasType').textContent=none?'搜索':(here?(world?'当前位置':session.orbit?session.orbit.name+' 下方':'预计落点')+'  ·  ':'')+notes.filter(Boolean).join('  ·  ')+'  ·  '+G.format(point);
     const distances=here?'':'直线 '+G.metres(dist);
     const waterHint=world?.mode==='ship'&&p&&!here&&!water?'无相连航道，可换乘直升机':'';
-    $('atlasDetail').textContent=none?'更换关键词或切换到全部图层':[place?.note,distances,waterHint].filter(Boolean).join('　');
+    $('atlasDetail').textContent=none?'更换关键词或切换到全部图层':[!world?'当地 '+SB.solar.timeAt(point):'',SB.dockingLog(site,record),place?.note,distances,waterHint].filter(Boolean).join('　');
     $('mapLand').hidden=!!world||none;
-    $('mapLand').textContent=p?.water?'降落并登艇':'在此降落';
+    $('mapLand').textContent=session.crewed?p?.water?'离站降落并登艇':'离站并降落':p?.water?'降落并登艇':'在此降落';
     for(const [k,b] of Object.entries(planButtons))b.hidden=!routes[k];
-    $('mapDrive').textContent=road?.walkTo?'驾车到码头':road?.gap>4?'驾车至附近':'公路导航';
+    $('mapDrive').textContent=road?.foot?'驾车转步行':road?.walkTo?'驾车到码头':road?.gap>4?'驾车至附近':'公路导航';
     $('mapTrain').textContent=train?.access?'驾车转列车':'乘列车';
     $('mapBoat').textContent=water?.access?.kind==='walk'?'步行换艇':water?.access?.kind==='road'?'驾车转快艇':water?.access?'飞往码头换艇':world?.mode==='ship'?'航道导航':'登艇导航';
     const airborne=world?.mode==='plane'&&world.aircraft==='plane'&&!world.trial;
@@ -404,7 +489,7 @@ Object.assign(SB,(()=>{
     const hint=layer.value==='待取景'?'选择地标，放大查看机位与收集进度':layer.value==='公路'?'点选黄色公路或放大后选择街道':layer.value==='水路'?'点选河流或码头':
       layer.value==='铁路'?'点选站台或铁轨，查看连通线路':'';
     $('mapHint').textContent=none?'':locked?'到站后可换乘':airborne&&!air&&!here?'请点选机场安排降落':
-      hint||(world?'点选地图查看路线':'选择落点 · 在水面降落可直接驾驶快艇');
+      hint||(world?'点选地图查看路线':session.orbit?'地面轨迹 · 虚线为已飞过，实线为下一段':'选择落点 · 在水面降落可直接驾驶快艇');
     if(ongoing?.name&&Number.isFinite(ongoing.remaining)){
       const info='前往 '+ongoing.name+' · 剩余 '+G.metres(G.lengthOf(ongoing,current));
       $('atlasGuide').textContent=$('mapHint').textContent=info;
@@ -416,7 +501,8 @@ Object.assign(SB,(()=>{
     }
     showPlan(defaultKind);
     if(recenter&&p){
-      if(preview&&!here&&(dist<350000||defaultKind==='rail'||count===1))fitRoute([...(preview.access?.points||[]),...preview.points,point]);
+      if(p.floorKey)focus(p,clamp(Math.min(camera.w,camera.h)/53,5.6,13));
+      else if(preview&&!here&&(dist<350000||defaultKind==='rail'||count===1))fitRoute([...(preview.access?.points||[]),...preview.points,point]);
       else focus(p,Math.max(p.quay ? .72 : .37,Math.min(camera.k,1.12)));
     }
     request();
@@ -435,7 +521,8 @@ Object.assign(SB,(()=>{
     const q=search.value.trim().toLowerCase();
     if(!q||p.name.toLowerCase().includes(q))return p;
     const spots=p.roadStops?p.spots.concat(p.roadStops):p.spots;
-    return spots.find(s=>s.name.toLowerCase()===q)||spots.find(s=>s.name.toLowerCase().includes(q))||p;
+    const entrance=p.campus&&p.roadStops?.find(s=>s.building&&s.name.toLowerCase()===q);
+    return entrance||spots.find(s=>s.name.toLowerCase()===q)||spots.find(s=>s.name.toLowerCase().includes(q))||p;
   }
   function filter(){
     for(const b of $('mapKey').querySelectorAll('[data-layer]'))b.setAttribute('aria-pressed',String(layer.value===b.dataset.layer));
@@ -449,9 +536,18 @@ Object.assign(SB,(()=>{
         group==='已守护'&&cleared.has(p.id)||group==='已攻克'&&liberated.has(p.id);
       return match&&(p.search.includes(q)||plain&&p.search.includes(plain));
     });
+    rooms=directory&&q&&['全部','校园','景点'].includes(group)?directory.find(q):[];
     result=0;
+    if(rooms.length&&(!shown.length||/\d\d|层|楼梯|连廊|空室|寝室|教室|洗手间/.test(q))){
+      shown=[directory.p];
+      $('hits').textContent='1 / '+rooms.length;
+      $('nextMatch').hidden=rooms.length<2;
+      mark(rooms[0],true);return;
+    }
+    rooms=[];
     if(q)shown.sort((a,b)=>Number(b.name.toLowerCase()===q)-Number(a.name.toLowerCase()===q)||
       Number(b.name.toLowerCase().startsWith(q))-Number(a.name.toLowerCase().startsWith(q))||
+      Number(!!b.spots?.some(s=>s.name===q))-Number(!!a.spots?.some(s=>s.name===q))||
       Number(!!b.roadStops?.some(s=>s.name===q))-Number(!!a.roadStops?.some(s=>s.name===q))||b.priority-a.priority);
     $('hits').textContent=q&&shown.length?'1 / '+shown.length:shown.length+' 处';
     $('nextMatch').hidden=!q||shown.length<2;
@@ -474,6 +570,10 @@ Object.assign(SB,(()=>{
   }
   function next(){
     if(!shown.length||!search.value.trim())return;
+    if(rooms.length){
+      result=(result+1)%rooms.length;mark(rooms[result],true);
+      $('hits').textContent=result+1+' / '+rooms.length;return;
+    }
     result=(result+1)%shown.length;mark(match(shown[result]),true);
     $('hits').textContent=result+1+' / '+shown.length;
   }
@@ -482,6 +582,7 @@ Object.assign(SB,(()=>{
     const fn=session.select,target=chosen||session.current;
     const option=routes[kind];panel.close();fn(target,kind,option);
   }
+  $('mapWalk').onclick=()=>select('walk');
   $('mapFly').onclick=()=>select('air');$('mapDrive').onclick=()=>select('road');
   $('mapTrain').onclick=()=>select('rail');$('mapBoat').onclick=()=>select('water');
   $('mapLand').onclick=()=>select('land');$('mapCancel').onclick=()=>select('cancel');
@@ -499,6 +600,7 @@ Object.assign(SB,(()=>{
   panel.addEventListener('close',()=>{
     if(panel.open)return;
     session=null;drag=null;fitting=null;pointers.clear();chosen=preview=null;routes={};
+    directory=null;level=0;rooms=[];hits=[];labels=[];shown=[];
     if(frame)cancelAnimationFrame(frame);frame=0;
   });
   panel.addEventListener('keydown',e=>{
@@ -547,7 +649,7 @@ Object.assign(SB,(()=>{
     if(b.d||Math.hypot(u-drag.u,v-drag.v)>4)moved=true;
     if(!moved)return;
     fitting=null;
-    const k=clamp(b.d&&drag.d?drag.k*b.d/drag.d:drag.k,minZoom,6);
+    const k=clamp(b.d&&drag.d?drag.k*b.d/drag.d:drag.k,minZoom,maxZoom());
     camera.x=drag.x+(drag.u-camera.w/2)/drag.k-(u-camera.w/2)/k;
     camera.z=drag.z+(drag.v-camera.h/2)/drag.k-(v-camera.h/2)/k;
     camera.k=k;constrain();request();
@@ -567,12 +669,32 @@ Object.assign(SB,(()=>{
     zoom(camera.k*Math.exp(clamp(-e.deltaY*.0026,-1,1)),u,v);
   },{passive:false});
   new ResizeObserver(measure).observe(canvas);
+  function setFloor(next){
+    if(!directory)return;
+    level=clamp(next,0,directory.top);
+    if(chosen?.floorKey&&chosen.level!==level)mark(null);
+    if(level&&camera.k<3)focus(camera,4.2);
+    if(!chosen)$('mapHint').textContent=level?'选择楼层和房间 · 室号为本地导览编号':'点选地图查看路线';
+    request();
+  }
+  $('floorLess').onclick=()=>setFloor(level-1);
+  $('floorMore').onclick=()=>setFloor(level+1);
+  $('floorToggle').onclick=()=>setFloor(level?0:directory?.visitor.L?.k||1);
   function openEarthMap(state){
+    directory=state.world?.local?.floors||null;
+    level=directory?.visitor.L?.k||0;rooms=[];
     const journey=continuation(state.world?.route);
     fitting=null;session={...state,journey};search.value='';layer.value='全部';hover='';pointers.clear();
     panel.showModal();measure();filter();measure();
     const {current,world}=state;
-    if(world?.trial)fitRoute([current,...world.trial.points.slice(world.trial.i)]);
+    if(directory&&(state.focusPoint?.plan||directory.visitor.active&&!state.focusPoint&&!world.route)){
+      const q=state.focusPoint||current;
+      level=q.level||directory.visitor.L?.k||1;
+      focus(q,clamp(Math.min(camera.w,camera.h)/65,5.1,12));
+      $('mapHint').textContent='选择楼层和房间 · 室号为本地导览编号';
+    }
+    else if(state.focusPoint)mark(state.focusPoint,true);
+    else if(world?.trial)fitRoute([current,...world.trial.points.slice(world.trial.i)]);
     else if(world?.mode==='tour')fitRoute(world.route.points);
     else if(journey)fitRoute([current,...journey.access.points.slice(journey.access.i),...journey.points]);
     else if(world?.route)fitRoute([current,...world.route.points.slice(world.route.i)]);
@@ -615,6 +737,12 @@ Object.assign(SB,(()=>{
       const arrow=Math.abs(d)>2.6?'↶':Math.abs(d)<.28?'↑':d<0?Math.abs(d)<1?'↗':'→':Math.abs(d)<1?'↖':'←';
       const top=g.mode==='train'&&!hint.d?hint.instruction:arrow+' '+G.metres(hint.d)+' '+hint.instruction;
       const heading=Number.isFinite(hint.course)?SB.cardinal(hint.course)+' · ':'';
+      const passing=$('passBy');
+      passing.hidden=!hint.line;
+      if(hint.line){
+        if(passing.textContent!==hint.line)passing.textContent=hint.line;
+        passing.toggleAttribute('data-stops',!hint.passing);
+      }
       const bottom=hint.detail||heading+hint.name+' · '+G.metres(hint.remaining);
       if(turns.firstElementChild.textContent!==top)turns.firstElementChild.textContent=top;
       if(turns.lastElementChild.textContent!==bottom)turns.lastElementChild.textContent=bottom;

@@ -6,6 +6,22 @@ def landings(p, shots=False):
     p.evaluate("check.jump('ocean')")
     p.keyboard.press('g')
     assert p.evaluate("check.anchor?.id==='ocean'")
+    assert p.evaluate("""()=>{
+      const o=check.anchor,G=SB.earthGeo,s=SB.solar,old=s.utc;
+      try{
+        for(const hour of [0,6,12,15.75,22.99]){
+          s.utc=hour;check.move(0);
+          const sun=o.sphere.material.uniforms.sunDir.value;
+          for(const lon of [-179.9,-91,0,72,114,179.9]){
+            const at=G.project(lon,0);
+            const expected=-Math.cos((hour+lon/15)*Math.PI/12);
+            const actual=G.toOrbit(at,o.spin*check.clocks()[0]).dot(sun);
+            if(Math.abs(actual-expected)>1e-6)return false;
+          }
+        }
+        return true;
+      }finally{s.utc=old;check.move(0)}
+    }"""), 'daylight differs between orbit and the street'
     points=[]
     for lon,lat in [(95,33),(132.4,36.1),(111.1,44.1),(115,9)]:
         result=p.evaluate("""([lon,lat])=>{
@@ -24,6 +40,7 @@ def landings(p, shots=False):
         p.wait_for_function("!!check.ground")
         a=p.evaluate("""([lon,lat])=>{
           const G=SB.earthGeo,g=check.ground;
+          if(SB.solar.text!==SB.solar.timeAt(g.feet))throw Error('wrong solar time');
           return [G.distance(g.feet,G.project(lon,lat)),G.describe(g.feet),g.mode];
         }""",[lon,lat])
         assert a[0]<1,(a,mark,result)
@@ -36,7 +53,39 @@ def landings(p, shots=False):
         p.keyboard.press('l')
         p.wait_for_function("!check.ground")
         assert p.evaluate("document.getElementById('touchdown').hidden===false")
+        p.wait_for_function("check.anchor && Math.abs(check.pos.distanceTo(check.anchor.world) - 1.8*check.anchor.radius) < 1e-8")
+        assert p.evaluate("""([lon,lat])=>{
+          const {anchor:o,pos}=check,G=SB.earthGeo;
+          const at=G.fromOrbit(pos.clone().sub(o.world).normalize(),o.spin*check.clocks()[0]);
+          return G.distance(at,G.project(lon,lat))<1;
+        }""",[lon,lat]), 'ascent changed the landing location'
     assert len({a[1] for a in points})==4 and sum(a[2]=='ship' for a in points)==2,points
+    # Hold through multiple animation frames. The magnification at
+    # contact, not the later zoom level on release, defines the pin.
+    p.evaluate("""()=>{
+      check.landAt(SB.earthGeo.project(95,33));
+      document.querySelector('[data-act="launch"]').click();
+      check.move(.15);
+      const canvas=document.getElementById('sky');
+      canvas.addEventListener('pointerdown',e=>{
+        const {anchor:o,cam}=check;
+        const r=new THREE.Raycaster();
+        r.setFromCamera(new THREE.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),cam);
+        const v=r.ray.intersectSphere(new THREE.Sphere(o.g.position,o.g.scale.x),new THREE.Vector3());
+        window.expectedPin=SB.earthGeo.fromOrbit(v.sub(o.g.position).normalize(),check.clocks()[0]*o.spin);
+        window.climbRadius=check.pos.distanceTo(o.world)/o.radius;
+      },{capture:true,once:true});
+    }""")
+    p.mouse.move(.56*p.viewport_size['width'],.45*p.viewport_size['height'])
+    p.mouse.down()
+    p.evaluate("for(let j=0;j<15;j++)check.move(.085)")
+    p.mouse.up()
+    p.keyboard.press('l')
+    gap=p.evaluate("[climbRadius,SB.earthGeo.distance(check.ground.feet,expectedPin)]")
+    assert 1.17<gap[0]<1.8 and gap[1]<1,gap
+    print('PASS held click on rising globe',gap,flush=True)
+    p.keyboard.press('l')
+    p.wait_for_function("check.anchor && Math.abs(check.pos.distanceTo(check.anchor.world) - 1.8*check.anchor.radius) < 1e-8")
     # Dragging to aim should actually move the subpoint instead of rotating only the view.
     before=p.evaluate("document.getElementById('coords').textContent")
     p.mouse.move(430,333)

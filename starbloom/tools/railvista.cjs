@@ -41,6 +41,11 @@ for(const [file,name] of Object.entries(units)){
       .replace('    releaseBoards,\n','');
    if(!s.includes('const boards = boardPools.get(owner)')||s.includes('releaseBoards'))throw Error('Forge board storage changed');
  }
+ if(file==='fleet'){
+   // Door coverage is measured on the host survey. Native route intervals
+   // would leave every door shut on the second and later Earth platforms.
+   s=s.replace('(this.trip.next - 1) * this.trip.interval','(this.trip.stopAt?.() ?? (this.trip.next - 1) * this.trip.interval)');
+ }
  if(file==='railway'){
    // A straight Earth station is 160 m of platform plus the last 40 m up
    // to its throat. Keep the authored path identical for all moving trains.
@@ -60,7 +65,7 @@ for(const [file,name] of Object.entries(units)){
      // The Earth stairs always come from the south. Keep the original hall
      // and its bilingual fascia on the opposite pavement in both directions.
      .replace('place(stationHouse, P(marker - 81, 20.68, 0))',
-       'place(stationHouse, P(marker - 81, c.flipHouse ? -20.68 : 20.68, 0))\n      if(c.flipHouse)stationHouse.rotateY(Math.PI)')
+       'place(stationHouse, P(marker + (c.flipHouse ? -39 : -81), c.flipHouse ? -25.54 : 25.54, 0))\n      if(c.flipHouse)stationHouse.rotateY(Math.PI)')
      .replace('footer: StationArt.neighbours(trip, next, q)','footer: c.neighbours?.(q) ?? StationArt.neighbours(trip, next, q)')
      .replace('if (s < d || s >= d + TILE) continue','if (s < d || s >= d + (c.stationSpan || TILE)) continue')
      .replace('piers.block(deck, x, p.y - 14,','if(!c.earthDeck){piers.block(deck, x, p.y - 14,')
@@ -75,20 +80,21 @@ for(const [file,name] of Object.entries(units)){
    // Discard only the original duplicate highway deck at a fixed offset.
    const cars=between(s,'  function riversideRoad(c)', '  function skyline(c, F, P)');
    const traffic=between(cars,'    const base = new Build()', '    c.moving.push((t) =>');
-   s=s.replace(cars,'  function roadCars(parent){\n'+traffic+'    return cars;\n  }\n')
+   // Expose the native city shader to the Earth terminal forecourts too.
+   const glass=between(s,"    const glass = shared('facade',",'    for (const q of inside)');
+   s=s.replace(glass,'    const glass = facade()\n')
+      .replace(cars,'  function facade(){\n'+glass+'    return glass;\n  }\n'+
+        '  function roadCars(parent){\n'+traffic+'    return cars;\n  }\n')
      .replace('    riversideRoad(c)','')
      .replace('meadow.face(corn, a, d1, f, e)','if(Math.min(a.y,d1.y,f.y,e.y)<-14)continue; meadow.face(corn, a, d1, f, e)')
      .replace('city.block(tint, p.x,','c.built.push({s,x,r:Math.hypot(w,z)*.5+4,height:h+20});city.block(tint, p.x,')
      .replace('p.y = -15.8 + h','p.y = -.29 + h')
-     .replace('return { build, wallSide, avoid }','return { build, wallSide, avoid, wall, skyline, farm, harbour, silo, roadCars }');
+     .replace('return { build, wallSide, avoid }','return { build, wallSide, avoid, wall, skyline, farm, harbour, silo, roadCars, facade }');
  }
  if(file==='rail'){
    // Earth services have a finite last stop rather than a looping timetable.
    // Do not emit another arrival each substep while parked at its marker.
    s=s.replace('this.mode === 0 && this.remaining < 0.21','this.mode === 0 && !this.open && this.remaining < 0.21');
- }
- if(file==='fleet'){
-   s=s.replace('(this.trip.next - 1) * this.trip.interval','(this.trip.stopAt?.() ?? (this.trip.next - 1) * this.trip.interval)');
  }
  if(file==='country'){
    // Earth provides actual terrain height, road and water exclusions, and the

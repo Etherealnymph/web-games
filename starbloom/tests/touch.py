@@ -18,7 +18,7 @@ def touch(browser,w,h):
     def layout():
         issues=p.evaluate("""()=>{
           const test=document.querySelector('#earthAtlas[open]')?'#earthAtlas button,#routeGroup,#earthSearch':
-            '#localActions button,#radar,#vehicleKeys button,#pedals button,#joy,#ui footer button,#playActions button,#playFold,#orbitTools button,#launchStatus button';
+            '#localActions button,#radar,#vehicleKeys button,#pedals button,#joy,#ui footer button,#playActions button,#playFold,#orbitTools button,#crewKeys button,#launchStatus button';
           const shown=Array.from(document.querySelectorAll(test)).filter(b=>b.offsetWidth>0&&!b.disabled);
           const trouble=[];
           for(const el of shown){
@@ -122,6 +122,12 @@ def touch(browser,w,h):
     p.locator('#launchStatus [data-act=skipLaunch]').tap()
     p.locator('#orbitTools').wait_for()
     layout()
+    assert p.evaluate("check.crew?.mode==='approach'&&check.crew.auto")
+    p.locator('#crewKeys [data-act=crewView]').tap()
+    assert p.evaluate('check.crew.external')
+    p.locator('#crewKeys [data-act=crewFree]').tap()
+    p.locator('#orbitTools').wait_for(state='hidden')
+    p.locator('#localActions [data-act=observe]').tap()
     p.locator('#orbitTools [data-act=nextSat]').tap()
     assert '国际空间站' in p.locator('#satName').inner_text()
     p.locator('#orbitTools [data-act=satNear]').tap()

@@ -16,16 +16,21 @@ def districts(p):
         if(G.distance(path.points.at(-1),area.gate)>.001||!Number.isFinite(path.length))throw Error('route '+area.id);
         if(area.id==='home'||area.track!=null)continue;
         const map=SB.localMap(area),[x,z]=area.entry;
-        const west=!!area.scroll||area.id==='bay';
+        // Yuquan has a real east entrance shared with West Lake. Check
+        // the entire eastbound access road, including its turn apron.
+        const west=!!area.scroll||area.id==='bay',east=!!area.campus?.east;
+        const dx=west?-1:east?1:0,dz=dx?0:1;
+        if(east&&!area.station.links.some(e=>e.a===area.ring[0]||e.b===area.ring[0]))
+          throw Error('missing east approach '+area.id);
         let old=.08;
-        for(let j=0;j<=(west?x+area.rx:area.south-z);j++){
-          const u=west?x-j:x,v=west?z:z+j;
+        for(let j=0;j<=(west?x+area.rx:east?area.rx-x:area.south-z);j++){
+          const u=x+j*dx,v=z+j*dz;
           const y=area.scroll?.21:area.id==='bay'&&u< -413?.08:map.floor(u,v,.98);
           if(y==null||!Number.isFinite(y)||Math.abs(y-old)>.52)throw Error('blocked road '+area.id+' '+j);
           // The full straight approach must clear the sides of the car.
           // Sample the extra two metres ahead of the gate for its bumper, too.
-          const support=(at,x,r)=>area.scroll&&at>=0?.21:
-            area.id==='bay'&&u< -413?.08:map.floor(west?area.entry[0]-at:u+x,west?v+x:area.entry[1]+at,r);
+          const support=(at,side,r)=>area.scroll&&at>=0?.21:
+            area.id==='bay'&&u< -413?.08:map.floor(x+dx*at+dz*side,z+dz*at-dx*side,r);
           if(blocked.at(-1)?.[0]!==area.id){
             const body=support(j,0,1.13);
             if(body==null)blocked.push([area.id,'body',j]);

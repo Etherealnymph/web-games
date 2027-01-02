@@ -88,14 +88,25 @@ Object.assign(SB,(()=>{
         continue;
       }
       const {rx:x,north:n,south:s}=p;
-      const mid=p.span?1374:p.city?p.entry[1]:p.scroll?p.scroll.crossing:p.id==='bay'?58:p.kind==='rail'?-25:0;
-      const ring=p.ring=[[x,mid],[x,s],[p.precinct?.native||p.monument?p.entry[0]:0,s],[-x,s],[-x,mid],[-x,-n],[0,-n],[x,-n]].map(([x,z])=>node(p,x,z));
-      for(let i=0;i<8;i++)if(!p.span||i!==4&&i!==7)link(ring[i],ring[(i+1)%8],'bypass');
+      const mid=p.campus?.east?p.entry[1]:p.span?1374:p.city?p.entry[1]:p.scroll?p.scroll.crossing:p.id==='bay'?58:p.kind==='rail'?-25:0;
+      const driveX=p.precinct?.native||p.monument||p.campus?p.entry[0]:0;
+      const ring=p.ring=[[x,mid],[x,p.corner?.z??s],[p.corner?.x??driveX,s],
+        [-x,s],[-x,mid],[-x,-n],[0,-n],[x,-n]].map(([x,z])=>node(p,x,z));
+      for(let i=0;i<8;i++){
+        if(p.span&&(i===4||i===7)||p.corner&&i===1)continue;
+        const a=ring[i],b=ring[(i+1)%8];
+        // The shared boundary at the east gate of Yuquan is one continuous
+        // road with two junctions and no diagonal across the West Lake map.
+        if(p.joins&&(i===4||i===5)){
+          const joint=p.joins.ring[i===4?2:1];
+          link(a,joint,'bypass');link(joint,b,'bypass');
+        }else link(a,b,'bypass');
+      }
       p.station=node(p,...p.entry);
       if(p.inset){
         p.riverRoad=node(p,p.entry[0],SB.londonBridge.z(p.entry[0]));
         link(p.station,p.riverRoad,'access');link(p.riverRoad,ring[2],'access');
-      }else link(p.station,ring[p.scroll||p.id==='bay'?4:2],'access');
+      }else link(p.station,ring[p.campus?.east?0:p.scroll||p.id==='bay'?4:2],'access');
       if(p.span)link(p.station,ring[6],'span');
       // East-west streets cross the central square. This also gives urban
       // traffic an alternative to driving around the entire perimeter.
@@ -158,6 +169,11 @@ Object.assign(SB,(()=>{
       groups[p.order]=p.outer.order;components--;
       neighbours[p.order].add(p.outer.order);
       neighbours[p.outer.order].add(p.order);
+    }
+    for(const p of places)if(p.joins){
+      groups[p.order]=p.joins.order;components--;
+      neighbours[p.order].add(p.joins.order);
+      neighbours[p.joins.order].add(p.order);
     }
     function join(p,q,extra){
       if(p.outer||q.outer)return;

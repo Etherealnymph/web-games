@@ -70,6 +70,7 @@ Object.assign(SB.siteGames,(()=>{const {T,V,clamp}=SB;
     };
     function act(i){
       if(g.mode!=='train'){
+        if(g.route?.passage){if(i===0)g.cancel();else if(i===3)g.travelPace();return;}
         if(i===1){
           if(p.halt)reverse=!reverse;
           else if(p.lines.length>1){
@@ -77,16 +78,16 @@ Object.assign(SB.siteGames,(()=>{const {T,V,clamp}=SB;
           }
           return;
         }
-        if(i===5){g.elevator();return;}
+        if(i===5){
+          const trip=SB.trainTrip(p,destination()),edge=trip.points[1];
+          const q=SB.stationAccess(p).local(edge.x,edge.z);
+          g.elevator(q.v<0?-1:1);return;
+        }
         if(i===2&&g.platformTrain){s.board('train');return;}
         if(i===3||i===4){g.chooseStock(p.lines[line],i===3?-1:1);return;}
         if(g.mode==='car')s.board('car');
         if(!g.station){s.notify('沿站前路靠近站台乘车');return;}
-        if(g.go(destination(),'rail',0)){
-          g.halt();s.steer(0);
-          if(i===2)g.autopilot();
-          else s.notify('W 牵引 · S 制动 · A 自动行车');
-        }
+        g.go(destination(),'rail',0,{manual:i!==2,passenger:i===2});
         return;
       }
       const rail=g.railway;
@@ -114,15 +115,21 @@ Object.assign(SB.siteGames,(()=>{const {T,V,clamp}=SB;
     }
     function hud(){
       if(g.mode!=='train'){
+        if(g.route?.passage){
+          const rt=g.route;
+          return {title:rt.name,value:span(rt.remaining),ratio:1-rt.remaining/Math.max(.001,rt.length),
+            tip:(rt.points[rt.i]?.label||'正在登车')+(rt.boardTrain?' · 开往 '+rt.boardTrain.trip.name:''),
+            actions:['自由步行',null,null,'步速 ×'+g.pace]};
+        }
         const q=SB.stockInfo(p.lines[line],g.chosenStock),offer=g.platformTrain;
         return {title:'云岫列车 · '+p.lines[line].name,value:(q.index+1)+' / '+q.size,
           tip:offer?'站台候客 · '+Math.ceil(offer.remaining)+' 秒后发车　E 乘至 '+offer.to.name:q.train.fullName+'　开往 '+destination().name+(g.station?'　E 乘车':'　靠近站台乘车'),
-          actions:['驾驶列车',p.halt?'换方向':p.lines.length>1?'换线路':null,offer?'乘到下一站':'乘车观景','上一车型','下一车型',g.mode==='walk'&&g.station?g.feet.y>5?'电梯下楼':'电梯上站台':null]};
+          actions:['驾驶列车',p.halt?'换方向':p.lines.length>1?'换线路':null,offer?'乘到下一站':'乘车观景','上一车型','下一车型',g.mode==='walk'&&g.station?g.feet.y>SB.stationAccess(p).base+.37?'沿通道出站':'进站到站台':null]};
       }
       const j=g.railway,t=j.trip,stop=j.platformName;
       const status=j.walking?'站台散步 · W / S 沿站台行走':j.ended?'终点站 · E 下车':stop?
         stop+' · 车门已开'+(g.cruising?' · '+Math.ceil(t.dwell)+' 秒发车':' · W 发车'):
-        '下一站 '+t.goal+'　'+span(t.remaining)+'　限速 '+Math.round(t.limit)+' km/h';
+        (t.next<j.dispatch.next?'经 '+g.route.marks[t.next].p.name+' · ':'')+'下一停靠 '+t.goal+'　'+span(t.remaining)+'　限速 '+Math.round(t.limit)+' km/h';
       return {title:'云岫列车 · '+t.train.name,value:span(j.remaining),ratio:1-g.route.remaining/g.route.length,
         tip:status,actions:[j.walking?'上车':j.ended?'下车':g.cruising?'接管':'自动行车',j.walking?null:j.view,
           j.ended&&!j.walking?'返程':null,'×'+j.rate,j.weatherName,stop&&!j.walking?'站台散步':null]};
@@ -145,6 +152,7 @@ Object.assign(SB.siteGames,(()=>{const {T,V,clamp}=SB;
     const rooms=(classes[p.id]||[]).map((i,n)=>({site:sites[i],n,key:'flag'+(100+n)}));
     let lesson=null,following=null,roomGuide=null;
     const halls=g.local.rooms||[],track=g.local.ride;
+    const building=p.campus&&SB.campusVisit(s);
     function indoor(){
       const a=s.here();
       return halls.find(o=>{
@@ -214,9 +222,11 @@ Object.assign(SB.siteGames,(()=>{const {T,V,clamp}=SB;
     function guide(a){
       if(g.mode==='tour')s.board('tour');
       if(g.go(a,'road',g.bearing)){s.steer(0);g.autopilot();}
+      else if(p.campus&&g.strollTo(a))s.notify('沿步道前往 '+a.name);
       else s.notify('沿雷达上的标记步行到 '+a.name);
     }
     function release(){
+      building?.release?.();
       if(onRiver){
         const q=s.here(),cx=ink.riverCenter(scroll,q.z),w=ink.riverWidth(scroll,q.z);
         const side=offset>0?1:-1;
@@ -249,6 +259,28 @@ Object.assign(SB.siteGames,(()=>{const {T,V,clamp}=SB;
     }
     function act(i){
       if(lesson){answer(i);return;}
+      if(p.campus&&g.mode==='tour'&&track.motion){
+        if(i===0)s.board('tour');
+        if(i===1){
+          const current=g.cloudStop&&track.stops.indexOf(g.cloudStop);
+          if(!manual&&current!=null)selected=current;
+          selected=(selected+1)%list.length;manual=true;
+        }
+        if(i===2){g.requestStop(track.stops[selected].id);manual=false;}
+        if(i===3)g.view();
+        if(i===4)g.requestStop();
+        if(i===5)g.autopilot();
+        if(i===6)g.tourRate();
+        return;
+      }
+      if(building&&(building.active||i===6)){building.act(i);return;}
+      if(p.campus&&i===5){
+        if(g.route?.onFoot){g.cancel();return;}
+        manual=true;roomGuide=null;
+        if(!g.strollTo(list[selected]))s.notify('请先走到通行道路上，或按 2 驾车前往');
+        else s.notify('沿步道前往 '+list[selected].name+' · 方向键接管，G 调速');
+        return;
+      }
       if(i===4&&rooms.length){startLesson(classroom());return;}
       if(i===0){special();return;}
       if(onRiver){if(i===1){flow=-flow;speed=flow*9;}else speed=0;return;}
@@ -267,11 +299,19 @@ Object.assign(SB.siteGames,(()=>{const {T,V,clamp}=SB;
       if(i===2){manual=true;guide(list[selected]);}
       if(i===3){
         if(g.mode==='tour'){g.view();return;}
-        const {a}=sites[closest];s.notify(a.quote||a.name,3400);
+        const {a}=sites[closest];
+        if(p.campus&&a.caption){
+          const x=g.feet.x-a.tx,z=g.feet.z-a.tz;
+          s.notify(a.name+' · '+a.caption,6500);
+          s.steer(Math.atan2(x,z),clamp(Math.atan2(a.lookY-g.feet.y-1.66,Math.hypot(x,z)),-.51,.75));
+          return;
+        }
+        s.notify(a.quote||a.name,3400);
         s.steer(Math.atan2(g.feet.x-a.x,g.feet.z-a.z),.1);
       }
     }
     function tick(dt,input){
+      if(building&&building.tick(dt,input))return;
       if(inTower){
         deck=clamp(deck+dt*38,0,town.tower.deck);turn+=dt*(.08+input.turn);
         const a=turn-input.yaw,x=town.tower.x-Math.cos(a)*10,z=town.tower.z+Math.sin(a)*10;
@@ -310,7 +350,10 @@ Object.assign(SB.siteGames,(()=>{const {T,V,clamp}=SB;
           m.position.y=s.floor(x,z)+2.1+.27*Math.sin(s.time*2+i);
         }
       }
-      if(!manual||h['flag'+selected]&&sites[selected].d<19){
+      if(g.mode==='tour'&&track?.motion){
+        const next=track.motion.stops.find(a=>a.d>g.route.length-g.route.remaining+2)??track.motion.stops[0];
+        if(!manual)selected=g.cloudStop?track.stops.indexOf(g.cloudStop):next.index;
+      }else if(!manual||h['flag'+selected]&&sites[selected].d<19){
         const next=sites.filter(o=>!h['flag'+o.i]).sort((a,b)=>a.d-b.d)[0];
         selected=next?.i??closest;
         manual=false;
@@ -328,6 +371,7 @@ Object.assign(SB.siteGames,(()=>{const {T,V,clamp}=SB;
       }else{prev=null;distance=0;}
     }
     function hud(){
+      if(building?.active)return building.hud();
       if(lesson)return {title:lesson.room.site.a.name+' · 随堂题',value:(h.tokens||0)+' 枚',
         ratio:passed()/rooms.length,tip:lesson.question,actions:[...lesson.answers,'离开'],disabled:lesson.incorrect};
       if(inTower)return {title:'云台观景厅',value:Math.floor(deck)+' m',ratio:deck/town.tower.deck,
@@ -335,6 +379,14 @@ Object.assign(SB.siteGames,(()=>{const {T,V,clamp}=SB;
       if(onRiver)return {title:p.name+' · 泛舟',value:Math.abs(speed).toFixed(1)+' m/s',
         tip:'W / S 调速　A / D 横渡　沿河收集题跋',actions:['靠岸','调头','停船']};
       const tour=g.mode==='tour',n=count(),target=sites[selected];
+      if(tour&&p.campus&&track.motion){
+        const stop=g.cloudStop,pending=track.motion.pending;
+        const rate=g.tourSpeed>2?g.tourSpeed+' km/h':'×'+g.tourSpeed;
+        const label=manual?'选择 · '+target.a.name:stop?(pending?.braking?'进站 · ':'已约 · ')+stop.name+'　'+span(pending?.ahead||0):
+          '途经 '+target.a.name+'　按 N 预约下车';
+        return {title:p.name+' · '+g.tourView,value:rate,ratio:1-g.route.remaining/g.route.length,
+          tip:label,actions:['就近下车','换景点','预约此站','换视角',stop?'取消预约':'下站下车',g.cruising?'减速停车':'继续行驶','调速度']};
+      }
       if(scroll){
         const inside=indoor(),nearby=closestRoom(),hall=inside||roomGuide||nearby;
         const near=!tour&&!inside&&toDoor(nearby)<=6;
@@ -347,18 +399,27 @@ Object.assign(SB.siteGames,(()=>{const {T,V,clamp}=SB;
             tour?stop?'取消预约':'下站下车':'乘云轨',tour?null:inside?'出门':near?'入室':'寻访建筑',tour?'选车站':null]};
       }
       return {title:tower?'澄江双城':p.name,value:n+' / '+list.length,ratio:n/list.length,color:'#ffda97',
-        tip:(tour?'环行 '+Math.floor(distance/g.route.length*100)+'%　':'')+target.a.name+' · '+span(target.d),
+        tip:building?.prompt||((tour?'环行 '+Math.floor(distance/g.route.length*100)+'%　':'')+target.a.name+' · '+span(target.d)),
         actions:[tower?sites.find(a=>a.a.id==='spire').d<27?'登塔':'前往云台':scroll?'乘船':tour?'就近下车':'乘观光车',
           '换景点','驾车前往',tour?'换视角':scroll?'赏读':'看附近',
-          !rooms.length||tour?null:classroom().site.d<18?'答题':passed()===rooms.length?'复习':'去上课']};
+          !rooms.length||tour?null:classroom().site.d<18?'答题':passed()===rooms.length?'复习':'去上课',
+          p.campus&&g.strollTo?g.route?.onFoot?'停止步行':'步行前往':null,building?.label]};
     }
-    return {tick,hud,act,get busy(){return inTower||onRiver;},release,dispose:release,
+    return {tick,hud,act,building,tap:building?.tap,get busy(){return !!(inTower||onRiver||(building?.seated??building?.active));},release,
+      dispose(){release();building?.dispose?.();},
       get goal(){
+        if(building?.active)return null;
         if(roomGuide&&!indoor())return {...roomGuide.door,name:roomGuide.title+'门前'};
         const a=sites[selected];
         return !lesson&&!inTower&&a&&(!h['flag'+a.i]||manual)?{x:a.x,z:a.z,name:a.a.name}:null;
       },
-      key(code,repeat){if((onRiver||inTower)&&code==='KeyE'){if(!repeat)release();return true;}return false;},
+      key(code,repeat){
+        if(building?.key?.(code,repeat))return true;
+        if(p.campus&&g.mode==='tour'&&track.motion){
+          if(code==='KeyN'){if(!repeat)g.requestStop();return true;}
+          if(code==='Equal'||code==='Minus'){if(!repeat)g.tourRate(code==='Equal'?1:-1);return true;}
+        }
+        if((onRiver||inTower)&&code==='KeyE'){if(!repeat)release();return true;}return false;},
       get state(){return {selected,count:count(),onRiver,inTower,deck,distance,lesson,passed:passed()};}};
   }
   return {windward,tide,rail,scroll:visit,campus:visit,bay:visit};

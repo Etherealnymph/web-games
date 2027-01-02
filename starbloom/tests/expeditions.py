@@ -13,14 +13,14 @@ def rail_services(page):
       ok(distance>480000&&distance<800000,'regional scale');
       ok(Math.abs(G.range(G.project(0,0),G.project(1,0))-111195)<1,'metres');
       ok(G.range(G.project(179.9,0),G.project(-179.9,0))<22500,'dateline');
-      ok(g.elevator()&&g.feet.y>9&&g.elevator(),'terminal elevator');
-      ok(g.change('train'),'board');
+      ok(g.elevator()&&check.passage()>30&&g.feet.y>9&&g.elevator()&&check.passage()>30,'terminal elevator');
+      ok(g.change('train')&&check.passage()>30&&g.mode==='train','board');
       const j=g.railway,old=g.route.id;
       ok(j.dispatch.junction()?.choices.length>1&&j.changeLine(1),'switch');
       ok(old!==g.route.id&&g.railway===j&&g.scene===scene,'continuity at fork');
       ok(j.changeLine(-1)&&old===g.route.id,'left turnout');
-      ok(g.change('walk')&&g.feet.y>9&&g.elevator(),'terminal exit');
-      ok(g.go(end,'rail',0),'select destination');
+      ok(g.change('walk')&&g.feet.y>9&&g.elevator()&&check.passage()>30,'terminal exit');
+      ok(g.go(end,'rail',0)&&check.passage()>30,'select destination');
       const train=g.railway,t=train.trip;
       ok(g.route.marks.length===4,'three sections');
       const [origin,first,second,last]=g.route.marks;
@@ -42,16 +42,17 @@ def rail_services(page):
       const a=g.feet.clone();
       for(let i=0;i<10;i++)g.walk(check.cam,0,1,end.bearing,0,.05);
       ok(g.feet.distanceTo(a)>2&&g.feet.y>8,'walk along the platform');
-      ok(g.elevator()&&g.change('car'),'street transfer');
+      ok(g.elevator()&&check.passage()>30&&g.change('car'),'street transfer');
       return ['PASS left/right turnouts, skip requests and platform exit',Math.round(last.s),N.adj.size];
     }"""), flush=True)
     print(page.evaluate("""()=>{
       const stop=SB.stopById('halt-xicheng-19');
       check.landAt(stop.gate);
       const g=check.ground,scene=g.scene;
+      if(g.platformTrain||!g.elevator(-1)||!check.passage())throw Error('ground ticket');
       for(let k=0;k<1950&&!g.platformTrain;k++)g.walk(check.cam,0,0,0,0,.085);
       const ticket=g.platformTrain;
-      if(!ticket||!g.rideService())throw Error('cannot board passing service');
+      if(!ticket||!g.rideService()||!check.passage())throw Error('cannot board passing service');
       const trip=g.railway;
       while(trip.rate!==256)trip.pace();
       for(let k=0;k<1800&&!trip.ended;k++)g.walk(check.cam,0,0,0,0,.08);
@@ -67,10 +68,10 @@ def platforms(page):
       for(const h of N.adj.keys()){
         if(g.mode!=='walk')g.change('walk');
         const q=h.halt?h:h.gate;
-        g.feet.set(q.x,0,q.z);g.walk(check.cam,0,0,0,0,0);
+        g.feet.set(q.x,SB.stationAccess(h).base,q.z);g.walk(check.cam,0,0,0,0,0);
         const height=(h.halt?h.y:SB.railPlatform)+1.023;
-        if(g.station!==h||!g.elevator()||Math.abs(g.feet.y-height)>.2||
-           !g.elevator()||height-g.feet.y<3.1||!g.change('car',0)||g.station!==h){
+        if(g.station!==h||!g.elevator()||!check.passage()||Math.abs(g.feet.y-height)>.2||
+           !g.elevator()||!check.passage()||height-g.feet.y<3.1||!g.change('car',0)||g.station!==h){
           fail.push([h.name,'lift',g.feet.y]);continue;
         }
         const l=h.lines[0],plan=g.preview(l.a===h?l.b:l.a);

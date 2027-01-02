@@ -54,7 +54,8 @@ SB.railDispatch=function(route,t,saved,notify){
   function passed(){
     while(t.next<next&&t.d>=at(t.next).s){
       const m=at(t.next);
-      if(m.change)notify('通过 '+m.p.name+' · 接续 '+net.tracks.find(l=>l.id===m.change).name);
+      notify('通过 '+m.p.name+(m.change?' · 接续 '+net.tracks.find(l=>l.id===m.change).name:
+        ' · 下一停靠站 '+at(next).p.name),2200);
       t.next++;
     }
   }

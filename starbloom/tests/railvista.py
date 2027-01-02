@@ -37,7 +37,7 @@ def check_rail(page):
           ok(g.feet.z-g.area.z>=-19.78&&g.feet.z-g.area.z<-18.5&&g.feet.y>9,'platform edge');
         }
       }
-      const train=(to)=>{ok(g.go(to,'rail',0),'boarding');for(let i=0;i<7;i++)g.railway.pace()};
+      const train=(to)=>{ok(g.go(to,'rail',0)&&check.passage()>0&&g.mode==='train','boarding');for(let i=0;i<7;i++)g.railway.pace()};
       const tick=()=>g.walk(check.cam,0,0,0,0,.1);
       ok(g.local.parked.name.includes('云岫列车'),'parked');
       const h=SB.stopById('halt-delta-2'),start=g.area;
@@ -60,7 +60,7 @@ def check_rail(page):
       ok(g.change('walk')&&g.station===h,'disembark');
       const earth=g.scene;
       ok(g.feet.y>8&&!g.change('car'),'exit at platform');
-      ok(g.elevator()&&g.feet.y<1,'street lift');
+      ok(g.elevator()&&check.passage()>40&&g.feet.y<1,'street lift');
       ok(g.go(SB.stopById('halt-delta-3'),'road',0),'station approach');
       g.autopilot();for(let i=0;i<6;i++)g.travelPace();for(let j=0;j<2600&&g.cruising;j++)tick();
       ok(!g.route&&g.mode==='car'&&g.station?.halt===3,'road transfer');
@@ -100,6 +100,7 @@ def interchange(page):
       return [line.id,g.chosenStock,line.a===g.station?line.b.id:line.a.id];
     }""")
     page.keyboard.press('e')
+    assert page.evaluate('check.passage()>30')
     assert page.evaluate("""()=>{
       const g=check.ground;
       return [g.route.line,g.railway.trip.trainId,g.route.id]
@@ -108,6 +109,7 @@ def interchange(page):
     page.evaluate("check.landAt(SB.stopById('halt-delta-2').gate)")
     page.keyboard.press('1')
     page.locator('#localActions [data-act=train]').click()
+    assert page.evaluate('check.passage()>30')
     assert page.evaluate("check.ground.route.reverse&&check.ground.route.id==='rail-delta'")
     print('PASS selected service and train via E, reverse via board button',selection,flush=True)
 

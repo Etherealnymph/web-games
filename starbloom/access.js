@@ -161,7 +161,8 @@ Object.assign(SB,(()=>{
       const site=stream.area,block=stream.local;
       if(block?.driveTo&&site&&G.contains(site,(target.gate||target).x,(target.gate||target).z)){
         const end=target.gate||target,path=block.driveTo(pos,end);
-        if(path)return {...SB.roadDirections(path.map(({x,z})=>({x,z})),target.id),gap:G.distance(path.at(-1),end),spot:target.site?target:null};
+        if(path?.length>1)return {...SB.roadDirections(path.map(({x,z})=>({x,z})),target.id),
+          gap:G.distance(path.at(-1),end),spot:target.site?target:null,foot:path.foot};
       }
       if(!target.station&&stream.area&&G.contains(stream.area,target.x,target.z)&&
           (target.site||G.distance(pos,target)<390)){

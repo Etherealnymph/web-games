@@ -27,10 +27,19 @@ Object.assign(SB,(()=>{
       RailWay.roadbed(c);RailWay.platform(c);
       c.blocks.bake(main,false);c.lights.bake(main,false,Forge.bulbs);
     }
-    const set=new RollingStock.Train(main,t);
+    let set=new RollingStock.Train(main,t);
     set.pose(base,0);
     for(const car of set.cars)if(car.shift+car.L*.5>160)car.root.visible=false;
     set.lantern.visible=false;main.userData.stock=set.root;main.userData.line=route;
+    // The static platform and its lights stay in this local group. The
+    // waiting consist is reparented and posed on the same surveyed rails.
+    main.userData.reserve=(line,index)=>{
+      if(!set?.root.visible||line!==route.id||index!=null&&index!==t.trainId)return;
+      const stock=set;set=null;
+      main.userData.stock=null;
+      stock.root.removeFromParent();
+      return stock;
+    };
     main.userData.animate=time=>{for(const update of moving)update(time);};
     main.userData.release=()=>Forge.dispose(main);
     return main;
@@ -61,7 +70,7 @@ Object.assign(SB,(()=>{
     const rates=[.5,1,2,4,8,16,64,256,1024];
     let rate=rates.includes(state.rate)||state.rate===.5?state.rate:1,view=R.cameras[state.view]?state.view:0;
     let passenger=!!state.passenger,world=null,walk=!!state.walking,dtView=0,oldYaw=null,oldPitch=0;
-    let part=-1,survey,section,base=0;
+    let part=-1,survey,section,base=0,waiting,seat=state.seat;
     const lead=60;
     const at=i=>marks[clamp(i,0,last)];
     const pos=()=>at(t.next-1);
@@ -109,6 +118,7 @@ Object.assign(SB,(()=>{
       // junction. Use the adjoining section behind a train leaving a halt.
       const next=at(t.open&&t.next>1?t.next-1:t.next).part;
       if(next!==part){
+        if(world&&at(t.next-1).reverse&&Math.abs(at(t.next-1).s-t.d)<.5)SB.blendGround?.(null,810);
         part=next;
         const leg=legs[part];
         section=railStyle(leg.line);
@@ -133,12 +143,14 @@ Object.assign(SB,(()=>{
     }
     function platform(){
       if(!onPlatform()){notify('列车停稳、车门打开后可到站台散步');return;}
+      if(world)SB.blendGround?.(null,490);
       walk=!walk;
       if(world)world.view.walk=walk?startWalk():null;
       notify(walk?'站台 · W / S 沿站台行走，拖动环顾，E 上车':'已上车 · W 手动发车，A 自动行车');
     }
     function camera(index){
       if(walk){platform();return;}
+      if(world&&view!==index)SB.blendGround?.(null,340);
       view=index??(view+1)%R.cameras.length;
       world?.view.change(view);notify(R.cameras[view]+' · '+t.train.fullName,1550);
     }
@@ -211,14 +223,44 @@ Object.assign(SB,(()=>{
       }
       return {distance:t.d,speed:t.v,finished:ended()};
     }
+    function stage(){
+      if(!waiting){
+        const layer=new T.Group();layer.fog=scene.fog;layer.name='云岫列车 / '+line.name;scene.add(layer);
+        const stock=state.reserved||new api.RollingStock.Train(layer,t);
+        if(state.reserved){layer.add(stock.root);stock.trip=t;state.reserved=null;}
+        stock.pose(t.d,SB.solar.night);
+        for(const c of stock.cars)if(t.d+base+lead-c.shift-c.L*.5< -101)c.root.visible=false;
+        stock.lantern.visible=false;
+        waiting={layer,stock};
+      }
+      return waiting;
+    }
+    // Pick an actual sliding leaf on the coach being boarded. Locomotives
+    // without passenger doors use their access steps beside the driving cab.
+    function platformDoor(at){
+      const stock=(world?world.train:stage().stock);
+      let best,cost=Infinity;
+      for(const [i,car] of stock.cars.entries())for(const leaf of car.doors){
+        const shift=car.shift+(car.flip?-1:1)*leaf.userData.along;
+        if(shift>150)continue;
+        const q=track.point(t.d-shift,-6.47,1.023);
+        const own=world?.view.car??seat??1;
+        const d=at?Math.hypot(at.x-q.x,at.z-q.z):Math.abs(shift-(view===2?stock.cars[own]?.shift||0:0));
+        if(d<cost){best=q;cost=d;if(at)seat=i;}
+      }
+      const q=best||track.point(t.d-3+t.train.length*.5,-6.47,1.023);
+      return {...q,bearing:-q.yaw-Math.PI*.5};
+    }
     function prepare(eye){
       if(!world){
-        const layer=new T.Group();layer.fog=scene.fog;layer.name='云岫列车 / '+line.name;scene.add(layer);
+        const {layer,stock}=stage();waiting=null;
         const cam=new T.PerspectiveCamera(53,eye.aspect,.067,eye.far);
-        const stock=new api.RollingStock.Train(layer,t);
         const lens=new api.TravelCamera(layer,t,stock,cam);
         const smoke=api.AirAndSmoke(layer,t,stock,compact?'low':'auto');
         world={scene:layer,cam,view:lens,smoke,train:stock,renderer:null};
+        if(Number.isInteger(seat)&&stock.cars[seat]?.number){
+          lens.car=seat;lens.flip=stock.cars[seat].flip;
+        }
         lens.change(view);if(walk)lens.walk=startWalk();
       }
       const {cam,view:lens,train:stock}=world;
@@ -261,23 +303,33 @@ Object.assign(SB,(()=>{
       const change=stop?pos().change:goal.change;
       const next=change&&railStyle(change);
       const info=next?'接续 '+next.name:'终点 '+route.name+' · '+SB.earthGeo.metres(remaining);
-      if(stop||end)return {instruction:walk?'站台散步':(end?'终点 ':'停靠 ')+pos().p.name,
+      const passing=t.next<dispatch.next,near=at(t.next);
+      const line=end?'':(passing?'途经 ':'下一停靠 ')+near.p.name+' · '+G.metres(Math.max(0,near.s-t.d))+(passing?' 不停靠':'');
+      if(stop||end)return {line,passing,instruction:walk?'站台散步':(end?'终点 ':'停靠 ')+pos().p.name,
         d:0,delta:0,course,remaining,name:route.name,detail:end?'E 下车 · A 返程':info};
       const bend=Math.abs(turn)>.28&&ahead>10;
       const d=t.remaining;
       const instruction=goal.p.name+' · '+(d<35?'进站':next?'换线':bend?turn>0?'左弯':'右弯':SB.cardinal(course)+'行');
-      return {instruction,d,delta:bend?turn:0,course,remaining,name:route.name,detail:info};
+      return {instruction,d,delta:bend?turn:0,course,remaining,name:route.name,line:passing?line:null,passing,detail:info};
     }
     function dispose(){
-      SB.driverDesk?.stop(t);
+      if(waiting){api.Forge.dispose(waiting.layer);waiting=null;}
       if(!world)return;
+      SB.driverDesk?.stop(t);
       api.RailWay.nearEye.value=0;
       api.Forge.dispose(world.scene);world=null;
     }
-    return {move,render,dispose,camera,weather,pace,platform,trip:t,mode,dispatch,changeLine,
+    return {move,render,dispose,camera,weather,pace,platform,trip:t,mode,dispatch,changeLine,platformDoor,
+      get length(){return world?.train.setLength||waiting?.stock.setLength||26*(t.train.cars+2);},
+      releaseStock(){
+        const stock=world?.train||waiting?.stock;
+        if(stock)stock.root.removeFromParent();
+        return stock;
+      },
+      platformView(cam){waiting?.stock.trim(cam);},
       alight(){
         if(!onPlatform())return null;
-        const q=track.point(t.d-9,-6.45,1.023);
+        const q=platformDoor();
         return {...q,bearing:-q.yaw-Math.PI*.5};
       },
       get view(){return walk?'站台':R.cameras[view];},get walking(){return walk;},
@@ -286,7 +338,7 @@ Object.assign(SB,(()=>{
       get position(){return t.d;},
       get remaining(){return route.length-t.d;},get rate(){return rate;},get weatherName(){return R.weather[t.weather];},
       get detail(){return world;},get platformName(){return onPlatform()?t.location:null;},
-      save(){return {stock:t.trainId,weather:t.weather,view,rate,walking:walk,open:t.open,
+      save(){return {stock:t.trainId,weather:t.weather,view,rate,walking:walk,open:t.open,seat:world?.view.car??seat,
         calls:dispatch.save(),sections:route.sections};},
       hint
     };

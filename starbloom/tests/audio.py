@@ -39,7 +39,7 @@ def soundscape(browser):
     p.wait_for_function("original.surface.context.state==='running'")
     assert p.evaluate("original===SB.soundBed&&Object.keys(original.sounds).length===3")
     print('PASS map pause, town motor, walking ambience, mute/resume with one shared context',flush=True)
-    p.evaluate("check.port('rail-delta');check.board('train');check.move(.04)")
+    p.evaluate("check.port('rail-delta');check.board('train');check.passage();check.move(.04)")
     p.wait_for_function("original.rail?.enabled&&!original.rail.silent")
     assert p.evaluate('original.rail.ctx===original.surface.context')
     p.keyboard.down('Space')

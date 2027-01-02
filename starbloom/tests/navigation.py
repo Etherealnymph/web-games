@@ -346,7 +346,7 @@ def rail(p):
       check.port('rail-delta');
     }""")
     p.keyboard.press('e')
-    assert p.evaluate("check.ground.mode==='train'&&!check.ground.cruising")
+    assert p.evaluate("check.passage()>50&&check.ground.mode==='train'&&!check.ground.cruising")
     p.evaluate("""()=>{
       let g=check.ground;
       for(let i=0;i<86;i++)g.walk(check.cam,0,1,0,0,.08);
@@ -364,7 +364,8 @@ def rail(p):
     p.locator('#earthSearch').fill('上海虹桥站')
     assert p.locator('#mapTrain').is_visible() and p.locator('#mapDrive').is_visible()
     p.locator('#mapTrain').click()
-    assert p.evaluate("check.ground.route.id==='rail-delta'&&check.ground.cruising")
+    assert p.evaluate("check.ground.route?.boardTrain?.trip.id==='rail-delta'&&check.ground.mode==='walk'")
+    assert p.evaluate("check.passage()>0&&check.ground.route.id==='rail-delta'&&check.ground.cruising")
     print('PASS 20 bidirectional railway profiles, manual train, saved trip and return ticket',flush=True)
 
 

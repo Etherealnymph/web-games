@@ -205,6 +205,7 @@ Object.assign(SB,(()=>{
       p.note+=' · '+(zone.courses?'3 条飞行赛道':'5 个据点');
     }
     if(campus){
+      [p.lon,p.lat]=campus.origin;
       p.campus=campus;p.rx=campus.rx;p.north=campus.north;p.south=campus.south;
       p.note+=' · '+campus.spots.length+' 处地标';
     }
@@ -214,7 +215,7 @@ Object.assign(SB,(()=>{
       p.x=Math.round(original.x+r*Math.sin(a));p.z=Math.round(original.z+r*Math.cos(a));
       if(p.kind!=='rail'&&trainSites.some(q=>Math.abs(p.x-q.x)<p.rx+165&&
         p.z-p.north<q.z+165&&p.z+p.south>q.z-165))continue;
-      if(!reserved.some(q=>Math.abs(p.x-q.x)<p.rx+q.rx+72&&p.z-p.north<q.z+q.south+72&&p.z+p.south>q.z-q.north-72))break;
+      if(!reserved.some(q=>!(p.id==='sight-LAKE'&&q.id==='yuquan')&&Math.abs(p.x-q.x)<p.rx+q.rx+72&&p.z-p.north<q.z+q.south+72&&p.z+p.south>q.z-q.north-72))break;
     }
     p.order=i;
     if(p.scroll){
@@ -228,8 +229,20 @@ Object.assign(SB,(()=>{
     if(p.city)p.entry=[0,12];
     if(p.precinct)p.entry=p.precinct.entry;
     p.gate={x:p.x+p.entry[0],z:p.z+p.entry[1]};
+    if(campus)p.gate.yaw=campus.yaw;
     const markers=p.yards?.map(([name,x])=>['雾港 · '+name,x,48])||campus?.spots||zone?.sites||p.precinct?.spots||[];
     p.spots=markers.map(([name,x,z,,,note])=>({name,x:p.x+x,z:p.z+z,site:p,note:p.precinct?.native&&note||p.name}));
+    if(campus)p.spots.forEach((a,j)=>{
+      const [, , ,yaw,s,caption,tx,tz,lookY]=campus.spots[j];
+      Object.assign(a,{yaw,s,caption,tx:p.x+tx,tz:p.z+tz,lookY});
+    });
+    if(campus?.entries){
+      p.roadStops=campus.entries.map(([name,x,z,index,kind,yaw])=>{
+        const label={classroom:'教学空间',library:'阅览室',dorm:'宿舍'}[kind];
+        return {site:p,name,x:p.x+x,z:p.z+z,yaw,building:kind,place:index,
+          note:p.name+' · '+(kind?campus.school?'楼宇入口':(label||'室内')+'入口':'步行地标')};
+      });
+    }
     if(p.city){
       const {offset,focus}=SB.districtPlan(p);
       const name=p.city.landmark==='街区景观'?'中心广场':p.city.landmark;
@@ -312,9 +325,15 @@ Object.assign(SB,(()=>{
   const london=index.get('sight-LHR'),westminster=index.get('sight-BELL');
   london.rx=1450;london.north=1210;london.south=1270;
   london.inset=westminster;westminster.outer=london;
+  // The south-east corner of the Yuquan survey and the north-west
+  // corner of West Lake share a block. Keep both surveyed origins.
+  const yuquan=index.get('yuquan'),lake=index.get('sight-LAKE');
+  yuquan.corner={x:lake.x-lake.rx-yuquan.x,z:lake.z-lake.north-yuquan.z};
+  lake.joins=yuquan;
   const sorted=[...places].sort((a,b)=>b.priority-a.priority||a.order-b.order);
   const inside=(p,x,z,pad=0)=>Math.abs(x-p.x)<p.rx+pad&&z<p.z+p.south+pad&&z>p.z-p.north-pad;
-  const contains=(p,x,z,pad=0)=>inside(p,x,z,pad)&&(!p.inset||pad>0||!inside(p.inset,x,z));
+  const contains=(p,x,z,pad=0)=>inside(p,x,z,pad)&&(!p.inset||pad>0||!inside(p.inset,x,z))&&
+    (!p.corner||x<p.x+p.corner.x+pad||z<p.z+p.corner.z+pad);
   // Spatial lookup also covers long fjords. A vehicle can query the coast several
   // times per frame, so avoid scanning the full gazetteer on every collision step.
   const cells=new Map(),span=512,cell=(u,v)=>u*65536+v;
@@ -412,6 +431,26 @@ Object.assign(SB,(()=>{
     const u=Math.floor((wrap(x)/width+.5)*4096)&4095,v=clamp(Math.floor((z/width+.25)*4096),0,2047);
     return mask[u+v*4096]>92;
   }
+  // Tiny emitters follow the same GPS locations as the inhabited districts.
+  // Rasterise just one red channel once, without another downloaded map.
+  function cityLights(){
+    const w=2048,h=1024,lights=new Uint8Array(w*h);
+    for(const p of places){
+      if(!(p.city||p.campus||p.lines||p.monument||p.kind==='air'||p.id==='home'))continue;
+      const x=(.5+p.x/width)*w,z=(.5+p.z/(2*pole))*h;
+      const r=p.kind==='air'||p.monument?4.69:p.lines?.length>=2?3.85:p.city?2.54:1.6;
+      for(let j=Math.max(0,Math.floor(z-r));j<=Math.min(h-1,z+r);j++)for(let i=Math.floor(x-r);i<=x+r;i++){
+        const d=((i+.5-x)**2+(j+.5-z)**2)/(r*r);
+        if(d>1)continue;
+        const k=j*w+(i&(w-1));
+        lights[k]=Math.min(255,lights[k]+252*(1-Math.sqrt(d))**1.82);
+      }
+    }
+    const texture=new T.DataTexture(lights,w,h,T.RedFormat);
+    texture.wrapS=T.RepeatWrapping;texture.minFilter=T.LinearMipmapLinearFilter;
+    texture.magFilter=T.LinearFilter;texture.generateMipmaps=true;texture.needsUpdate=true;
+    return texture;
+  }
   function globeTexture(){
     if(!texture){
       texture=new T.CanvasTexture(geography().atlas);
@@ -431,5 +470,5 @@ Object.assign(SB,(()=>{
     return '亚洲';
   }
   return {earthGeo:{scale,width,pole,range,mileage,lengthOf,terminals,wrap,coordinates,project,fromOrbit,toOrbit,format,metres,contains,at,
-    land,altitude,region,nearest,nearby,distance,places,index,sorted,railLines,geography,globeTexture}};
+    land,altitude,region,nearest,nearby,distance,places,index,sorted,railLines,geography,globeTexture,cityLights}};
 })());

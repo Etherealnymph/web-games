@@ -76,12 +76,24 @@ SB.travelOptions=(()=>{
     return trip;
   }
   return (world,p,layer='全部')=>{
-    if(!p||!world||world.mode==='train'&&!world.station||G.distance(world.feet,p.gate||p)<1)return {};
+    if(!p||!world||world.mode==='train'&&!world.station||G.distance(world.feet,p.gate||p)<1&&
+      !(p.floorKey&&Math.abs(world.feet.y-p.y)>.4))return {};
     const out={};
-    if(!['plane','ship'].includes(world.mode)&&(world.mode!=='boat'||world.harbour)){
+    if(!p.floorKey&&!world.local?.inBuilding&&!['plane','ship'].includes(world.mode)&&(world.mode!=='boat'||world.harbour)){
       const r=world.preview(p);
       if(r&&r.length>=1)out.road=r;
     }
+    if(world.local?.walkTo&&['walk','car'].includes(world.mode)){
+      const dest=p.gate||p,site=world.area;
+      if(site&&G.contains(site,dest.x,dest.z)){
+        const points=world.local.walkTo(world.feet,dest);
+        if(points?.length>1){
+          const end=points.at(-1),gap=G.distance(end,dest);
+          if(gap<=15)out.walk={kind:'walk',onFoot:true,points,end,gap,length:G.mileage(points)};
+        }
+      }
+    }
+    if(p.floorKey||world.local?.inBuilding)return out;
     const train=rail(world,p,layer);
     if(train)out.rail=train;
     const local=world.area?.monument&&['walk','car'].includes(world.mode)&&SB.boardTrip(world,world.area,p);

@@ -30,10 +30,24 @@ Object.assign(SB,(()=>{
     mats.set(amber,m);return m;
   }
   function buildOrbiter(id){
-    const b=new M.Batch(false),root=new T.Group();
+    const root=new T.Group(),visitor=new T.Group();
+    let b=new M.Batch(false),wingMount=root;
+    function hull(batch){
+      return new T.Mesh(batch.geo(),new T.MeshStandardMaterial({color:0xa3a9af,vertexColors:true,
+        fog:false,metalness:.22,roughness:.46,emissive:0x070c14}));
+    }
+    function berthed(y,z,build){
+      const shell=b;
+      b=new M.Batch(false);wingMount=visitor;build();
+      visitor.name='前向对接口 · 来访飞船';
+      visitor.add(hull(b));root.add(visitor);
+      b=shell;wingMount=root;
+      root.userData.visitor=visitor;
+      root.userData.port=new V(0,y,z);
+    }
     root.name=id;
     function wing(x,y,z,w,l,rot=0,angle=0,amber=false){
-      const g=new T.Group();g.position.set(x,y,z);g.rotation.set(angle,rot,0,'YXZ');root.add(g);
+      const g=new T.Group();g.position.set(x,y,z);g.rotation.set(angle,rot,0,'YXZ');wingMount.add(g);
       const face=new T.Mesh(new T.PlaneGeometry(w,l).rotateX(-half),solarCells(amber));g.add(face);
       g.updateMatrix();
       const frame=amber?0xecc374:metal,r=Math.max(.025,w*.013);
@@ -97,7 +111,7 @@ Object.assign(SB,(()=>{
       b.box(0,2.06,5,3.7,.26,3.9,metal);
       b.cyl(0,1.89,-5,1.04,1.04,.36,white,18);
       b.cyl(0,2.13,-5,.69,.69,.17,black,18);
-      ferry(-10.75,7.8);ferry(16.5,9.6);
+      berthed(0,-7.18,()=>ferry(-10.75,7.8));ferry(16.5,9.6);
       for(const s of sides){
         tube(s*6.25,0,-5,2.1,9.36,'x');
         tube(s*13.5,0,-5,1.84,5.32,'x',0xbec8cf);
@@ -164,9 +178,11 @@ Object.assign(SB,(()=>{
         wing(9.5*s,-1,23.8,3.84,11.5,half,.18);
         b.box(s*1.6,.77,12.2,.54,.56,6.7,white);
       }
-      b.cyl(0,-1,-22,1.23,2.16,4.53,white,22,half);
-      b.cyl(0,-1,-25,2.14,2.14,2.69,black,20,half);
-      for(const s of sides)b.ell(.8*s,.48,-22.4,.44,.16,.83,black,8);
+      berthed(-1.01,-20.4,()=>{
+        b.cyl(0,-1,-22,1.23,2.16,4.53,white,22,half);
+        b.cyl(0,-1,-25,2.14,2.14,2.69,black,20,half);
+        for(const s of sides)b.ell(.8*s,.48,-22.4,.44,.16,.83,black,8);
+      });
       b.line(-15,-1,-17,-22,-1,-17,.36,metal,7);
       for(let i=0;i<4;i++)b.box(-16.1-i*1.66,-1,-17,1.49,1.57,2.82,i%2?metal:white);
       arm([-2,1,-8],[-6.5,6,-8],[-12,10,-1],[-17,6,3],[-18,4,3]);
@@ -220,8 +236,8 @@ Object.assign(SB,(()=>{
         b.cyl(.32*i,.32*j+.12,-1.94,.137,.137,.37,white,8,half);
       }
     }
-    const hull=new T.Mesh(b.geo(),new T.MeshStandardMaterial({color:0xa3a9af,vertexColors:true,fog:false,metalness:.22,roughness:.46,emissive:0x070c14}));
-    root.add(hull);return root;
+    root.userData.hull=hull(b);
+    root.add(root.userData.hull);return root;
   }
   return {buildOrbiter};
 })());

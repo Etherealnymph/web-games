@@ -236,11 +236,11 @@ Object.assign(SB,(()=>{
   }
   // Work on a detached scene. No half-built geometry or collision grid is
   // visible to the traveller, even when they turn away during construction.
-  function stageMap(area){
+  function stageMap(area,compact=false){
     const scene=new T.Scene();
     const build=area.zone?SB.zoneSections:area.campus?SB.campusSections:
       area.precinct?SB.precinctSections:area.yards?SB.mistSections:area.monument?SB.sightSections:area.kind?SB.terminalSections:SB.districtSections;
-    const sections=build(area,scene);
+    const sections=area.campus?build(area,scene,compact):build(area,scene);
     let map;
     function advance(deadline=Infinity){
       while(!map&&(deadline===Infinity||performance.now()<deadline)){
@@ -254,9 +254,9 @@ Object.assign(SB,(()=>{
       else{sections.return();SB.disposeScene(scene);}
     }};
   }
-  function localMap(area){
+  function localMap(area,compact=false){
     return area.scroll?painting(area.scroll):area.id==='bay'?bay():
-      area.track!=null?cruise(area.track):stageMap(area).advance();
+      area.track!=null?cruise(area.track):stageMap(area,compact).advance();
   }
   return {localMap,stageMap};
 })());

@@ -28,7 +28,7 @@ const minify=code=>{
 };
 global.window=global;
 global.THREE=require('../vendor/three.min.js');
-for(const name of ['geometry','town','landmarks','architecture','doorways'])
+for(const name of ['geometry','mobility','town','landmarks','architecture','doorways'])
   require(path.join(shared,name+'.js'));
 Campus.build=(_world,_site,_progress,model)=>model;
 
@@ -64,7 +64,9 @@ function frame(id,dir,site){
   const [,,x,z,u,v]=site.chapters[0];
   const yaw=Math.atan2(x-u,z-v)-angle;
   const [gx,gz]=xy(x,z);
-  const entry=[round(gx+7*Math.sin(yaw)),round(gz+7*Math.cos(yaw))];
+  // The Zhuhai gatehouse occupies the road immediately south of chapter
+  // zero. Approach through its real east vehicle opening, not the booth.
+  const entry=id==='zh1z'?xy(13.65,123.2):[round(gx+7*Math.sin(yaw)),round(gz+7*Math.cos(yaw))];
   const east=id==='yuquan';
   return {xy,data:{origin:[short(lon),short(lat)],axis:[cx,cz,short(angle)],
     entry,yaw:short(yaw),east,rx,north,south}};
@@ -125,7 +127,8 @@ function trip(hust,model,map,xy){
   const frames=hust?buf.readUInt32LE(0):buf.length/112;
   const source=new Float32Array(buf.buffer,buf.byteOffset+(hust?12:0),frames*28);
   const path=new Campus.Path(source,hust);
-  if(!hust)path.compose(model.cues||[]);
+  if(model.sightLines)model.sightLines(path);
+  else if(!hust)path.compose(model.cues||[]);
   const n=frames,bytes=Buffer.alloc(n*18*2),prev=[],a=map.tour=[];
   const base=path.frames[0].track.toArray();
   for(const [i,v] of path.frames.entries()){
@@ -144,7 +147,7 @@ function trip(hust,model,map,xy){
     if(!i||i+1===n||Math.hypot(u-a.at(-3),w-a.at(-1))>6)a.push(u,round(v.track.y),w);
   }
   if(path.frames[0].f.dot(path.frames[0].r.clone().cross(path.frames[0].up))>0)map.flipped=true;
-  map.motion={n,base,seconds:path.duration,data:pack(bytes)};
+  map.motion={n,base,length:round(path.length),seconds:path.duration,data:pack(bytes)};
   if(hust){
     const extra=buf.subarray(12+frames*112);
     map.flora=[buf.readUInt32LE(4),buf.readUInt32LE(8),pack(extra)];
@@ -157,7 +160,7 @@ function trip(hust,model,map,xy){
 function university(map,db,route){
   const raw=decompress(TourData.campus);
   const skin=Campus.skinHust(route),omit=Campus.homesFilter(db);
-  const pages=new Map();
+  const pages=new Map(),airspace=require('./campus-airspace.cjs')(map,pack,0);
   const decode=require(path.join(root,dirs.hust,'mesh.js'));
   decode(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),(p,a,ix,water)=>{
     if(!water){omit(p,a,ix);skin(p,a,ix);}
@@ -167,6 +170,7 @@ function university(map,db,route){
     if(!Number.isFinite(r)||lo[0]>2320||hi[0]<-1320||lo[2]>166||hi[2]<-2638)return;
     // Apply the stock draw ranges, but keep low-detail ground visible above the city.
     const range=water?1:a[3]===10?2:m>4900?3:4;
+    if(!water)airspace.record(p,ix);
     const key=[Math.floor(x/128),Math.floor(z/128),range].join('/');
     if(!pages.has(key))pages.set(key,{items:[],x,z,r,range});
     const bucket=pages.get(key);
@@ -190,6 +194,7 @@ function university(map,db,route){
     }
     bucket.items.push(bytes);
   });
+  airspace.finish();
   map.pages=Array.from(pages.values(),({x,z,r,range,items})=>[round(x),round(z),Math.ceil(r)+1,range,pack(Buffer.concat(items))]);
   const walk=decompress(TourData.paths),n=walk.readFloatLE(28);
   const h=32+3*n;
@@ -212,27 +217,38 @@ function compile(id,folder){
   const dir=path.join(root,folder);
   global.TourData={};
   require(path.join(dir,'site.js'));
-  const site=global.site,hust=id==='hust';
+  const site=global.site,hust=id==='hust',zh=id==='zh1z';
   const asset=name=>require(path.join(dir,'assets',name+'.js'));
   if(hust)for(const name of ['hust-campus','hust-grounds','hust-route','paths'])asset(name);
   else {
     asset('plan');asset('ride');
-    if(id==='yuquan')asset('relief');
+    if(id==='yuquan'||zh)asset('relief');
+    if(zh)for(const name of ['district','supports','campus','finishes','walking'])asset(name);
   }
   const scripts=Array.from(read(path.join(dir,'index.html')).matchAll(/<script\b[^>]*?\bsrc="([^"?]+)\.js/g),r=>r[1]);
   const tail=scripts.slice(scripts.indexOf(hust?'assets/hust-grounds':'../campus-ride/landmarks')+1,
     scripts.indexOf('../campus-ride/service')).filter(s=>!s.startsWith('../')&&!s.startsWith('assets/'));
   if(!tail.length)throw Error('Missing model scripts for '+folder);
-  for(const name of tail)require(path.join(dir,name+'.js'));
-  const model=hust?{}:global.loadCampus();
+  let model={};
+  if(zh){
+    const code=source('campus',dir);
+    // Reuse the source's authored sight lines when exporting the rail camera.
+    const sightLines=new Function('C',code.slice(code.indexOf('  const cues'),code.indexOf('  function connect'))+'\nreturn sightLines');
+    model.sightLines=sightLines(Campus);
+  }else{
+    for(const name of tail)require(path.join(dir,name+'.js'));
+    if(!hust)model=global.loadCampus();
+  }
   const {xy,data:map}=frame(id,dir,site);
-  const db=hust?TourData.grounds:CampusPlan;
+  const db=hust?TourData.grounds:zh?ZhDistrict:CampusPlan;
+  if(zh)db.blocks=db.blocks.filter(([i])=>!CampusPlan.blocks.some(b=>b[0]===i));
   // Keep the source plan isolated from navigation state, including named
   // doorways and sightlines used by the campus builders.
   const route=trip(hust,model,map,xy);
   if(hust)db.canopy=pack(decompress(db.canopy));
   const {script,note,date,chapters,...metadata}=site;
-  map.source=json({site:{...metadata,chapters},plan:db,hills:TourData.hills});
+  if(zh)require('./zhuhai.cjs').pack({map,pack,json,source,dir,route});
+  map.source=json({site:{...metadata,chapters},plan:db,hills:TourData.hills,supports:TourData.supports});
   const {rx,north,south,entry}=map;
   const inside=(x,z)=>Math.abs(x)<rx-17&&z> -north+16&&z<south-16;
   function line(raw,step=.45){
@@ -246,7 +262,7 @@ function compile(id,folder){
   }
   const small={roads:[],water:[],grass:[],blocks:[]};
   if(hust)small.blocks=hustRoofs(xy,map,university(map,db,route));
-  else for(const [,tag,,h,base,rings] of db.blocks){
+  else for(const [,tag,,h,base,rings] of zh?[...db.blocks,...CampusPlan.blocks]:db.blocks){
     if(['roof','canopy'].includes(tag)||base>3)continue;
     const p=line(rings[0]);
     if(p.length>=6&&area(p)>7&&area(p)<57000)small.blocks.push([round(h>2?h:8),p]);
@@ -278,16 +294,66 @@ function compile(id,folder){
     if(!inside(a,b))throw Error('Outside campus: '+name);
     return [name,a,b,short(Math.atan2(a-c,b-d)),round(route.get(t).dist),description,c,d,h||3.6];
   });
+  // Preserve the source's door numbers and catalogue indices, apart
+  // from the numbered stops on the ride. Door nodes are not stations.
+  const hall=source('indoors');
+  const lessons=new Function(hall.slice(hall.indexOf('  const lessons'),hall.indexOf('  function nearby'))+'return rooms;')();
+  const rooms=lessons(site)||[],catalogue=chapters.concat(site.places||[]);
+  const entries=map.entries=[];
+  for(const r of rooms){
+    const [i,title,x,z,yaw,kind]=r,[u,v]=xy(x,z);
+    if(!inside(u,v))continue;
+    entries.push([title,u,v,i,kind||'classroom',short(yaw-map.axis[2])]);
+  }
+  for(let i=chapters.length;i<catalogue.length;i++){
+    if(rooms.some(r=>r[0]===i))continue;
+    const [name,,x,z,u,v]=catalogue[i],[a,b]=xy(x,z);
+    if(inside(a,b))entries.push([name,a,b,i,'',short(Math.atan2(x-u,z-v)-map.axis[2])]);
+  }
   // In browsers the atlas expands only when the campus is seen on screen.
+  if(zh){
+    const {grid,ground}=map.school,raw=k=>zlib.inflateRawSync(Buffer.from(ground[k],'base64'));
+    const array=(k,T)=>{const v=raw(k);return new T(v.buffer,v.byteOffset,v.length/T.BYTES_PER_ELEMENT);};
+    // The school compiler has already verified and loaded its footing code.
+    const f=new ZhCampus.Footing(grid,array(0,Uint32Array),array(1,Uint16Array));
+    const pixels=new Uint8Array(f.w*f.d/16);
+    f.outdoor(new Int16Array(pixels.length),pixels);
+    // Store the map separately. Consulting the atlas never instantiates
+    // the stair graph or any of the 3D materials.
+    const w=f.w/8,h=f.d/8,roads=new Uint8Array(w*h);
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++)roads[j*w+i]=pixels[4*j*w+2*i];
+    small.surface=[w,h,8/f.res,f.x0,f.z0,pack(roads)];
+  }
   small.tour=map.tour;delete map.tour;
   map.chart=json(small);
   console.log(id,map.origin,entry,small.blocks.length,'footprints',small.roads.length,'roads',map.spots.length,
     'stops',round(route.length),'m',map.pages?.length||0,'mesh pages',JSON.stringify(map).length,'bytes');
-  return {id,data:map,code:tail.filter(f=>f!=='hust').map(f=>source(f,dir)).join('\n')};
+  return {id,data:map,code:zh?require('./zhuhai.cjs').model(name=>source(name,dir)):tail.filter(f=>f!=='hust').map(f=>source(f,dir)).join('\n')};
 }
 
 const six=Object.entries(dirs).map(([key,dir])=>compile(key,dir));
 const native=require('./campus-models.cjs')({source,six,root});
+// Always include the walk masks, airspace, map, large buildings and ground.
+// Fine pages and photographic materials are independent classic scripts so
+// a local file copy works with normal browser security settings.
+for(const {id,data} of six){
+  let detail;
+  if(data.school){
+    const {images,parts}=data.school;
+    detail={images,parts};
+    delete data.school.images;
+    delete data.school.parts;
+  }else if(data.pages){
+    const pages=[];
+    for(const p of data.pages)if(p[3]>=3)p[4]=pages.push(p[4])-1;
+    detail={pages};
+  }else continue;
+  data.detailFile='campus-'+id+'.js';
+  const code='// Generated by tools/campuses.cjs. See README_cn.md for sources and licences.\n'+
+    'SB.campusData.'+id+'.detail='+JSON.stringify(detail)+';\n';
+  fs.writeFileSync(path.resolve(__dirname,'..',data.detailFile),code);
+  console.log(data.detailFile,code.length,'bytes on demand');
+}
 const output=[
   '// Generated by tools/campuses.cjs from campus-ride and the six local campuses.',
   '// © OpenStreetMap contributors, ODbL 1.0. HUST © WangXizhe-dev, CC BY 4.0. See README_cn.md.',

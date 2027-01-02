@@ -3,15 +3,24 @@
 // continuous, including in fast flight. Dialogs and the map pause this clock.
 Object.assign(SB,(()=>{
   const {T,V,earthGeo:G}=SB,day=h=>((h%24)+24)%24;
+  const clock=h=>{
+    const mins=Math.floor(day(h)*60);
+    return [Math.floor(mins/60),mins%60].map(k=>String(k).padStart(2,'0')).join(':');
+  };
+  const meridian=p=>G.wrap(p.x)/(G.scale*15);
   let utc=1.25,offset=0;
   const solar={
     get utc(){return utc;},set utc(h){utc=day(h);},
     get hour(){return day(utc+offset);},set hour(h){utc=day(h-offset);},
     advance(dt){utc=day(utc+dt/60);},
-    locate(feet){offset=G.wrap(feet.x)/(G.scale*15);},
-    get text(){
-      const mins=Math.floor(this.hour*60);
-      return [Math.floor(mins/60),mins%60].map(k=>String(k).padStart(2,'0')).join(':');
+    locate(feet){offset=meridian(feet);},
+    get text(){return clock(utc+offset);},
+    timeAt(p){return clock(utc+meridian(p));},
+    // The simulator permits setting local time from a cab. Project that
+    // same noon meridian onto the rotating Earth, also after a saved trip.
+    illuminate(spin,light){
+      const angle=spin+(12-utc)*Math.PI/12;
+      light.set(Math.sin(angle),0,Math.cos(angle));
     },
     get elevation(){return -Math.cos(this.hour*Math.PI/12);},
     get night(){return 1-T.MathUtils.smoothstep(this.elevation,-.22,.15);}
@@ -81,7 +90,7 @@ Object.assign(SB,(()=>{
       district=p;anchor=local.clone();paths=[];layer.position.set(p.x,0,p.z);
       const rnd=SB.R((p.order+1)*98411+Math.round(local.x/60)*517+Math.round(local.z/60));
       const rail=p.kind==='rail',airport=p.kind==='air',city=!!p.city;
-      const n=rail||airport||city||p.campus||p.monument?count:p.id==='home'?Math.min(18,count):Math.ceil(count*.63);
+      const n=map.native?.world.pedestrians?Math.round(count*.53):rail||airport||city||p.campus||p.monument?count:p.id==='home'?Math.min(18,count):Math.ceil(count*.63);
       const span=p.span&&Math.abs(local.z)<1367;
       const rampart=p.monument?.key==='PEK'&&Math.abs(local.x)<122&&Math.abs(local.z-SB.wallBend(local.x))<4;
       const sydney=p.monument?.key==='SYD',bridge=sydney&&SB.harbourDeck(local.x,local.z);
@@ -89,6 +98,10 @@ Object.assign(SB,(()=>{
       const lanes=p.monument&&!p.span&&(p.accessLanes??=SB.sightLanes(p));
       const inPark=(x,z)=>{
         if(Math.abs(x)>p.rx-7||z<7-p.north||z>p.south-7)return false;
+        if(rail&&z>=39.5){
+          const u=Math.abs(x);
+          if(u<5.14||u>11.22&&u<57&&z<62)return false;
+        }
         if(airport&&(x< -39||Math.abs(z-12)<10&&x< -6||Math.hypot(x,z-30)<5.35))return false;
         if(p.span&&Math.abs(z)<1367&&(Math.abs(x)<10.4||Math.abs(x)>12.6))return false;
         if(lanes&&SB.onLane(lanes,x,z,5.12))return false;
@@ -109,7 +122,9 @@ Object.assign(SB,(()=>{
         if(Math.hypot(x-local.x,z-local.z)<3.1)return false;
         if(p.id==='home')return map.clear(x,z,.42,true)?.04:false;
         const y=map.floor(x,z,.42);
-        return y==null||y<-.15||map.waterAt?.(x,z)?false:y;
+        if(y==null||y<-.15||map.waterAt?.(x,z))return false;
+        if(map.floors?.whenNear({x:p.x+x,y,z:p.z+z}))return false;
+        return y;
       };
       for(let attempt=0;attempt<n*12&&paths.length<n;attempt++){
         const i=paths.length,side=attempt%2?1:-1;
@@ -120,6 +135,10 @@ Object.assign(SB,(()=>{
             x=local.x+side*(4.2+rnd()*6.1);z=local.z+(rnd()-.58)*42;
             yaw=rnd()>.5?Math.PI:0;
           }else{z=local.z+side*(4.3+rnd()*9);yaw=side*Math.PI/2;}
+        }
+        if(rail&&local.z>16&&i<Math.ceil(n*.56)&&attempt<5*n){
+          x=side*(5.59+rnd()*4.16);z=local.z+(rnd()-.57)*78;
+          yaw=side>0?0:Math.PI;
         }
         // The Golden Gate deck has two narrow pavements. Keep walkers
         // moving along the railings instead of crossing both car lanes.

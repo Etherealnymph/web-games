@@ -134,7 +134,8 @@ Object.assign(SB,(()=>{
       const amount=1-smooth(d,kind===4?67:36,span*.5);
       return {kind,amount:random()<.18||!(x||y||z)?0:amount};
     }
-    function update(pos,t,pixel,dt){
+    function update(pos,t,pixel,dt,clear=false){
+      if(clear){veil.visible=rain.visible=false;uniforms.amount.value=0;return '';}
       const {kind,amount}=sample(pos),u=uniforms;
       if(kind!==u.kind.value&&u.amount.value<.015)u.kind.value=kind;
       u.amount.value+=((kind===u.kind.value?amount:0)-u.amount.value)*(1-Math.exp(-dt*4));

@@ -231,7 +231,8 @@ def road_connection(p):
 
 def chart_position(p):
     p.set_viewport_size({'width':1344,'height':826})
-    p.evaluate("check.port('home')")
+    # Landing is available from orbit. Surface travel offers navigation instead.
+    p.evaluate("check.jump('ocean')")
     key=p.keyboard.press
     at=p.locator
     key('t')

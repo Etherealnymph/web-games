@@ -164,6 +164,37 @@ Object.assign(SB,(()=>{
     if(!map.antique&&!map.dusk)facades(map);
     return map;
   }
+  // The far mesh is normally decimated to 352 m cells. A vertex outside
+  // a railway reservation can still pull an entire triangle over the line.
+  // Keep the original 88 m grid across each corridor and lower all four
+  // corners of any cell it touches (diagonal 124.5 m plus the deck width).
+  // Only the distant mesh is affected, never the surveyed walking heights.
+  function passes(p){
+    const dist2=new Float32Array(129*129).fill(Infinity);
+    const columns=new Uint8Array(129),rows=new Uint8Array(129);
+    const radius=820,extent=5632+radius;
+    function clear(a,b){
+      const u=a.x-p.x,v=a.z-p.z,x=b.x-p.x,z=b.z-p.z;
+      if(Math.min(u,x)>extent||Math.max(u,x)<-extent||Math.min(v,z)>extent||Math.max(v,z)<-extent)return;
+      const low=(a,b)=>Math.max(0,64+Math.ceil((Math.min(a,b)-radius)/88));
+      const high=(a,b)=>Math.min(128,64+Math.floor((Math.max(a,b)+radius)/88));
+      const x0=low(u,x),x1=high(u,x),z0=low(v,z),z1=high(v,z);
+      const dx=x-u,dz=z-v,inv=1/Math.max(.001,dx*dx+dz*dz);
+      for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
+        const k=j*129+i;
+        if(dist2[k]<134*134)continue;
+        const A=(i-64)*88-u,B=(j-64)*88-v,t=Math.min(1,Math.max(0,(A*dx+B*dz)*inv));
+        const d=(A-dx*t)**2+(B-dz*t)**2;
+        if(d<dist2[k])dist2[k]=d;
+        if(d<147*147)columns[i]=rows[j]=1;
+      }
+    }
+    for(const {line} of SB.railNetwork().near(p.x,p.z,8800)){
+      for(let i=1;i<line.points.length;i++)clear(line.points[i-1],line.points[i]);
+    }
+    for(const edge of SB.earthRoads().nearby(p.x,p.z,8800))clear(edge.a,edge.b);
+    return {columns,rows,dist2};
+  }
   // Mapzen samples share Mini World's projection and Terrarium decoder. Keep
   // the ridgelines in their true compass directions. A second, finer ground
   // surface below handles near-field heights and tyre contact in the parks.
@@ -180,11 +211,13 @@ Object.assign(SB,(()=>{
       a+=v.getInt16(j*2,true);
       h[j]=Math.max(0,(key==='GIG'?Math.min(a,780):a)-floor);
     }
+    const pass=passes(p);
     const tint=new T.Color(dry?0x9b7d59:0x3d6955),stone=new T.Color(dry?0xc3aa84:0x69766d);
     for(let i=0;i<h.length;i++){
       const x=pos.getX(i),z=pos.getZ(i);
       const gap=Math.max(Math.abs(x)-p.rx,z-p.south,-p.north-z);
-      const height=h[i]*T.MathUtils.smoothstep(gap,0,460);
+      const raw=h[i]*T.MathUtils.smoothstep(gap,0,460);
+      const height=raw*T.MathUtils.smoothstep(Math.sqrt(pass.dist2[i]),134,Math.min(820,370+raw*1.8));
       pos.setY(i,height-6.5);
       c.copy(tint).lerp(stone,T.MathUtils.smoothstep(height,74,450));
       colors.push(c.r,c.g,c.b);
@@ -193,16 +226,16 @@ Object.assign(SB,(()=>{
     // Keep the measured profile and its full-resolution normals. Coarsen
     // only the displayed skyline beyond the district edge, where cells
     // cover a small angle. Independent column/row lists avoid open seams.
-    const axis=radius=>{
+    const axis=(radius,precise)=>{
       const edges=[];
       for(let i=0;i<=128;i++){
         const gap=Math.abs(i-64)*88-radius;
         const step=gap<570?1:gap<(config.quality==='high'?1920:1220)?2:4;
-        if(i%step===0)edges.push(i);
+        if(precise[i]||i%step===0)edges.push(i);
       }
       return edges;
     };
-    const xs=axis(p.rx),zs=axis(Math.max(p.north,p.south)),faces=[];
+    const xs=axis(p.rx,pass.columns),zs=axis(Math.max(p.north,p.south),pass.rows),faces=[];
     for(let i=1;i<xs.length;i++)for(let j=1;j<zs.length;j++){
       const a=zs[j-1]*129+xs[i-1],b=zs[j]*129+xs[i-1],d=xs[i]-xs[i-1];
       if(Math.max(pos.getY(a),pos.getY(b),pos.getY(a+d),pos.getY(b+d))<=-6.49)continue;

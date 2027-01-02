@@ -14,7 +14,7 @@ Object.assign(SB,(()=>{
     uniform vec3 sunDir;
     uniform sampler2D grain;
     #ifdef OCEAN
-      uniform sampler2D continents;
+      uniform sampler2D continents,nightLights;
     #endif
     uniform float seconds;uniform vec3 pigment;
     float field(vec3 p){
@@ -60,18 +60,41 @@ Object.assign(SB,(()=>{
         vec2 geo=vec2(.5+atan(p.x,p.z)/6.28318530718,.5-asin(clamp(p.y,-1.,1.))/3.14159265359);
         vec3 atlas=texture2D(continents,geo).rgb;
         float land=smoothstep(.082,.19,atlas.r);
-        vec3 plains=atlas*(.85+.35*fbm(p*27.));
-        float glint=pow(max(0.,dot(n,normalize(l+v))),60.);
-        c=mix(vec3(.044,.183,.5),vec3(.111,.445,.698),fbm(p*9.));
-        c+=glint*.75;
+        float surf=fbm(p*17.);
+        // The atlas carries geography at planetary scale. Keep fine cloud
+        // wisps, coastal shoals and ground texture at a local scale during
+        // descent, without extra lookups in the distant planet shader.
+        float nearGround=1.-smoothstep(.036,.154,length(toEye)/max(.1,length(normalW)));
+        vec3 relief=vec3(.5);
+        if(nearGround>.001){
+          relief.x=fbm(p*273.+vec3(surf*2.,.7,1.));
+          relief.y=field(p*1302.+relief.x*3.);
+          relief.z=field(p*4753.);
+          land=smoothstep(.12,.88,land+nearGround*(relief.x+relief.y-.96)*.43);
+          surf+=nearGround*dot(relief-.5,vec3(.62,.4,.25));
+        }
+        vec3 plains=atlas*(.61+.45*surf);
+        float glint=pow(max(0.,dot(n,normalize(l+v))),50.);
+        c=mix(vec3(.021,.117,.281),vec3(.066,.355,.596),surf)+vec3(.477,.584,.626)*glint;
+        c+=vec3(.03,.184,.142)*nearGround*pow(1.-abs(land-.47),3.);
         c=mix(c,plains,land);
         c=mix(c,vec3(.89,.934,1.),smoothstep(.94,.995,abs(p.y)+land*.036));
-        float f=fbm(9.*p+vec3(seconds*.018,.41,0.)+1.869*field(p*5.37));
-        float cirrus=smoothstep(.54,.747,f);
-        c=mix(c,vec3(.972,.981,1.),cirrus*.66);
-        c*=vec3(.104,.116,.261)+1.068*sun;
-        c+=vec3(.084,.451,.969)*rim*(.821+sun*.81);
-        c+=vec3(.8,.421,.12)*smoothstep(.831,.926,field(128.*p))*(1.-cirrus)*(1.-sun)*smoothstep(.611,.638,land);
+        vec3 wind=p*10.8+vec3(seconds*.005,.41,0.);
+        float f=fbm(wind+2.61*field(p*5.37)+.36*field(p*33.3));
+        float cirrus=smoothstep(.493,.779,f)*(.72+.28*field(p*242.));
+        if(nearGround>.001){
+          vec3 drift=p*186.+vec3(3.*field(p*48.),seconds*.026,.3);
+          float cumulus=fbm(drift)+.11*field(p*1240.+seconds*.013);
+          float folds=smoothstep(.407,.81,cumulus+.16*cirrus);
+          cirrus=mix(cirrus,max(cirrus*.53,folds),nearGround);
+          c=mix(c,vec3(.54,.71,.86),.14*nearGround);
+        }
+        c=mix(c,vec3(.937,.968,1.),cirrus*.88);
+        c*=vec3(.095,.147,.284)+1.057*sun;
+        float city=texture2D(nightLights,geo).r;
+        float blocks=smoothstep(.35,.72,field(1536.*p));
+        c+=vec3(.98,.642,.265)*sqrt(city)*(.38+.85*blocks)*(1.-cirrus)*(1.-sun);
+        c+=vec3(.045,.313,.745)*rim*(.59+sun*.94)+vec3(.37,.727,1.)*pow(rim,4.)*(.318+.54*sun);
       #endif
       #ifdef ROCK
         float regolith=fbm(p*5.9);
@@ -113,7 +136,7 @@ Object.assign(SB,(()=>{
   }
   function body(kind,size,compact=false){
     const g=group(),sunDir={value:new V(-.739,.686,.46)},seconds={value:0};
-    const n=compact||size<3?36:72;
+    const n=kind==='OCEAN'?(compact?96:164):compact||size<3?36:72;
     const sphere=new T.Mesh(new T.SphereGeometry(1,n,n*.625),new T.ShaderMaterial({
       uniforms:{grain:{value:noise},seconds,sunDir,pigment:{value:new V(1,1,1)}},defines:{[kind==='GAS'?'RINGED':kind]:1},vertexShader:vert,fragmentShader:frag
     }));
@@ -123,6 +146,7 @@ Object.assign(SB,(()=>{
       g.add(glow(0xb3acff,0,0,0,4.37,.589));
     }
     if(kind==='OCEAN'){
+      sphere.material.uniforms.nightLights={value:SB.earthGeo.cityLights()};
       sphere.material.uniforms.continents={value:SB.earthGeo.globeTexture()};
       g.add(glow(0x6598ff,0,0,0,4.343,.689));
     }

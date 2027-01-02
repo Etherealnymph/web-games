@@ -216,7 +216,8 @@ Object.assign(SB,(()=>{
      return makeCluster(key,origin.clone(),points,true);
    }
    
-   function tick(pos,base,time,systems){
+   function tick(pos,base,time,systems,clearSky=false){
+     if(clearSky){for(const key of atlas.keys())clear(key);return;}
      const {body}=systems.closest(pos);
      const center=body.world.clone().sub(base);
      flower.uniforms.planet.value.set(center.x,center.y,center.z,body.radius);

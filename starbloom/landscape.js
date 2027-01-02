@@ -154,7 +154,7 @@ Object.assign(SB,(()=>{
     scene.add(distant);
     let anchorX=Infinity,anchorZ=Infinity,roadwork=null,railwork=null,terrainMode='',lastX,lastZ;
     function context(x,z){
-      return {links:roads.nearby(x,z,525),near:G.nearby(x,z,550),
+      return {links:roads.nearby(x,z,525),near:G.nearby(x,z,550),halts:SB.railNetwork().platformsAt(x,z),
         jetties:W.quays.filter(q=>Math.abs(x-q.x)<361&&Math.abs(z-q.z)<361)};
     }
     function roadRange(c,x,z){
@@ -189,6 +189,7 @@ Object.assign(SB,(()=>{
           if(!G.contains(p,x,z))continue;
           if(p.span&&Math.abs(z-p.z)<1018)return -1.46;
           if(p.zone)return -4;
+          if(p.id==='hust')return Math.max(-7.2,-.5+Math.min(0,edge+4)*.36);
           if(p.id==='bay'&&Math.abs(x-p.x)<74)return -5.75;
           if(p.track!=null&&Math.abs(x-p.x)<165&&z<p.z+3&&z>p.z-p.north+65)return -3.8;
           if(p.scroll&&Math.abs(x-p.x)<100)return -1.15;
@@ -203,6 +204,7 @@ Object.assign(SB,(()=>{
         if(d<23)return .06;
       }
       if(!G.land(x,z)&&edge>28||gap<=-4)return -1.48;
+      for(const p of c.halts)if(SB.stationAccess(p).reserved(x,z,13))return -.18;
       const road=roadRange(c,x,z);
       let h=-.18+smooth(road,21,132)*smooth(edge,0,121)*Math.min(17,SB.relief(x,z));
       if(h>3)for(const rail of SB.railNetwork().near(x,z,79)){
@@ -329,7 +331,7 @@ Object.assign(SB,(()=>{
         planted=true;
         const rng=SB.R(Math.imul(i,125593)^Math.imul(j,715897)),b=new MW.Batch();
         if(district)district.plant(floor,(u,v)=>edgeRange(c,u,v)>6&&roadRange(c,u,v)>10&&
-          !approachZone(u,v)&&!SB.railNetwork().near(u,v,12).length&&
+          !approachZone(u,v)&&!SB.railNetwork().reserved(u,v,5)&&
           (!viewer||Math.hypot(u-viewer.x,v-viewer.z)>4),trunk);
         for(let k=0;k<(compact?49:85);k++){
           const u=rng()*size,v=rng()*size;
@@ -339,6 +341,8 @@ Object.assign(SB,(()=>{
           // Consume the same random value to keep every other prop stable.
           if(landing&&Math.hypot(x+u-landing.x,z+v-landing.z)<13||
             viewer&&Math.hypot(x+u-viewer.x,z+v-viewer.z)<(region.type==='canyon'?12:3)){rng();continue;}
+          const reach=region.type==='canyon'?16:region.type==='desert'?8:5.2;
+          if(SB.railNetwork().reserved(x+u,z+v,reach)){rng();continue;}
           const y=floor(x+u,z+v);
           if(district&&(W.bank(x+u,z+v,true)<35||district.onRoad(x+u,z+v)||SB.bankRoof(x+u,z+v,2)))continue;
           if(approachZone(x+u,z+v)||W.pier(x+u,z+v,4)||W.bank(x+u,z+v,true)<6||y<-.23&&y>=-.66)continue;
@@ -400,7 +404,7 @@ Object.assign(SB,(()=>{
         if(e.kind==='highway'&&d>72)for(const s of [-1,1]){
           const m=s>0?27:d-27;
           const u=ax+m*ux,v=az+m*uz;
-          if(Math.hypot(u,v)>420||m<from||m>to)continue;
+          if(Math.hypot(u,v)>420||m<from||m>to||SB.railNetwork().reserved(x+u,z+v,7.6))continue;
           const dest=roads.signpost(e,s>0);
           if(!dest)continue;
           const label='↑  '+dest.name+'   '+G.metres(Math.max(0,dest.metres-27));

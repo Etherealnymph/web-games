@@ -11,14 +11,18 @@ def trial(browser,width,height):
     def snap(tag):
         if os.environ.get('STARBLOOM_SHOTS'):
             p.evaluate("document.querySelector('#notice').hidden=true")
+            p.locator('.viewHandover').wait_for(state='detached')
             p.screenshot(path=game/'.work'/('desk-'+str(width)+'-'+tag+'.jpg'),quality=92)
     k=p.keyboard.press
     k('e')
+    assert p.evaluate("check.ground.mode==='walk'&&check.passage()>40")
     master=p.locator('#master')
     master.wait_for()
     assert q("t instanceof SB.railVista().Rail.Trip&&g.railway.detail.train instanceof SB.railVista().RollingStock.Train")
     assert p.locator('#panelKeys [data-panel]').count()>=16
     assert p.locator('#panelKeys button').first.evaluate("el=>getComputedStyle(el).backdropFilter==='none'")
+    p.locator('#passBy').wait_for()
+    assert '上海松江站' in p.locator('#passBy').inner_text() and '不停靠' in p.locator('#passBy').inner_text()
     snap('depart')
     assert p.locator('#routeChart').get_attribute('aria-keyshortcuts')=='L'
     assert not q('g.railway.dispatch.stops(t.next)')

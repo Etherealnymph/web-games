@@ -60,6 +60,7 @@ def drive_and_return(p,line):
       }
       if(g.station!==section.to||g.route||!moved||stationary||!same)throw Error('driving '+[g.station?.name,moved,stationary,same]);
       if(!g.change('walk')||!g.go(section.from,'rail',0))throw Error('board '+section.to.name);
+      if(check.passage()<10)throw Error('missing station passage');
       check.move(.025);g.render(renderer,camera);
       if(check.ground!==g||g.scene!==world||g.trackside!==side||side.world.parent!==world||
         g.railway.detail.scene.parent!==world||g.railway.detail.renderer!==renderer)throw Error('changed scene while boarding');
@@ -114,6 +115,7 @@ def network(p):
       check.port(start.id);
       let g=check.ground;
       if(cross.legs.length<3||!g.go(to,'rail',0))throw Error('route not linked');
+      check.passage();
       let j=g.railway;while(j.rate!==1024)j.pace();
       let service=j.section.id,changes=0,saved=false,stops=0,open=false;
       const expected=cross.marks.filter((m,i)=>m.reverse||i===cross.marks.length-1);
@@ -162,6 +164,7 @@ def connect_from_road(p):
       if(g.mode!=='car'||!g.cruising)throw Error('not driving');
       for(let i=0;i<6;i++)g.travelPace();
       for(let j=0;j<4200&&g.mode==='car'&&g.cruising;j++)g.walk(check.cam,0,0,0,0,.12);
+      if(!g.route?.passage||!check.passage())throw Error('missing walking connection');
       if(g.mode!=='train'||!g.cruising||scene!==g.scene||g.route.from!==via||g.route.id!==stop.id)
         throw Error('failed connection '+[g.mode,g.railway?.section.id,g.route?.name]);
       return ['PASS car, restored map, automatic connection',SB.stopById(via).name,stop.name];

@@ -19,26 +19,72 @@ Object.assign(SB,(()=>{
       return styles.get(id);
     }
     const timetable=SB.passengerServices();
-    let released=null;
+    let released=null,lastPlayer=null;
     const platforms=new Map();
     // A player can watch the same consist remain beside the walkway after
     // leaving it. Reboarding before it departs retains the train type.
+    // Hand the actual model across the ownership boundary. Wheels, body,
+    // vestibules and door leaves keep their identity and world transforms.
+    function reserve(key){
+      const item=traffic.get(key);
+      if(!item?.stop||item.speed>.02)return;
+      traffic.delete(key);
+      if(released?.key===key)released=null;
+      item.model.root.removeFromParent();
+      SB.railVista().Forge.dispose(item.group);wait=0;
+      return item.model;
+    }
+    function spawn(spec,existing){
+      const {RollingStock,AirAndSmoke}=SB.railVista(),source=template(spec.line);
+      const group=new T.Group();group.name='过路列车 · '+spec.line.name;group.fog=scene.fog;
+      const trip=Object.create(source);
+      if(Number.isInteger(spec.stock)){
+        trip.trainId=spec.stock;trip.train=SB.railVista().Rail.trains[spec.stock];
+      }
+      trip.track=Object.create(source.track);trip.open=false;trip.doors=0;trip.v=spec.speed;trip.power=.5;
+      const survey=spec.line.trips[+!spec.forward];
+      trip.stopAt=()=>trip.d;
+      trip.track.point=(s,u,y)=>SB.railPoint(survey,s,u,y);
+      const model=existing||new RollingStock.Train(group,trip,trip.trainId,false);
+      if(existing){group.add(model.root);model.trip=trip;}
+      model.lantern.visible=false;
+      const exhaust=model.type.type==='steam'?AirAndSmoke(group,trip,model,'low'):null;
+      world.add(group);
+      traffic.set(spec.key,{...spec,model,trip,group,exhaust,last:clock});
+    }
+    // A turnout protects the rear of the train as well as the engine. On a
+    // shared approach, the first service owns the block until its last coach
+    // has cleared the branch. Parallel opposing traffic uses its own rail.
+    function blocks(line,forward,dist,length){
+      const out=[];
+      for(const {p,s} of line.stations){
+        if(p.lines.length<2)continue;
+        const mark=forward?s:line.length-s;
+        if(dist>=mark-364&&dist-length<=mark+364)out.push(p);
+      }
+      return out;
+    }
+    function conflict(a,b){
+      if(a.line===b.line)return a.forward===b.forward&&Math.abs(a.dist-b.dist)<Math.max(a.length,b.length)+80;
+      return a.blocks.some(p=>b.blocks.includes(p));
+    }
     function handover(train,p){
       const line=train.section,forward=!train.survey.reverse,dist=train.anchor,start=clock;
       const i=line.stations.findIndex(o=>o.p===p);
       const next=line.stations[i+(forward?1:-1)]?.p;
       const motion=t=>{
-        const age=Math.max(0,t-start),remaining=Math.max(0,22-age);
+        const age=Math.max(0,t-start),remaining=next?Math.max(0,22-age):22;
         const run=next?Math.max(0,age-22):0,v=Math.min(20,run*.83);
         return {speed:v,dist:dist+(run-.5*v/.83)*v,stop:remaining>0?{p}:null,
           doors:Math.min(1,remaining),remaining};
       };
       released={line,forward,dist,start,motion,stock:train.trip.trainId,next,key:'arrived/'+start,
         p:train.trip.track.point(train.trip.d,-2.57)};
+      spawn({...released,...motion(clock)},train.releaseStock());
       wait=0;
     }
     function passenger(stop,feet){
-      if(!stop)return null;
+      if(!stop||Math.abs(feet.y-SB.stationAccess(stop).top)>.54)return null;
       let best=null,cost=Infinity;
       for(const item of traffic.values()){
         if(item.stop?.p!==stop||item.speed>.02)continue;
@@ -48,9 +94,9 @@ Object.assign(SB,(()=>{
         if(!offer)continue;
         const route=item.line.trips[+!item.forward],pos=SB.railPoint(route,item.dist-60,-6.5);
         const lateral=(feet.x-pos.x)*pos.cs+(feet.z-pos.z)*pos.sn;
-        if(feet.y>6&&Math.abs(lateral)>9)continue;
+        if(Math.abs(lateral)>8.28)continue;
         const weight=Math.abs(lateral)+.02*item.remaining;
-        if(weight<cost){best=offer;cost=weight;}
+        if(weight<cost){best={...offer,key:item.key};cost=weight;}
       }
       return best;
     }
@@ -74,6 +120,7 @@ Object.assign(SB,(()=>{
         random:R.rng(p.halt*133+service.number),blocks:new Forge.Scatter(),lights:new Forge.Scatter(),moving:[],
         neighbours:q=>service.stops[p.halt-q]+'    ←     →    '+service.stops[p.halt+q]};
       RailWay.platform(c);
+      parent.userData.concourse=SB.stationHall(p,parent);
       c.blocks.bake(parent,false);c.lights.bake(parent,false,Forge.bulbs);
       platforms.set(p,parent);world.add(parent);
     }
@@ -314,11 +361,12 @@ Object.assign(SB,(()=>{
       line.point=point;
       // The bank height comes from the visible Earth triangles. Exclude road
       // surfaces, runways, open water, public squares and other tracks.
-      let margin=10;
+      let margin=10,canopy=0;
       line.earthFloor=(s,x)=>{
         if(s<d||s>end||Math.abs(x)>(route.biome==='city'&&margin>20?271:152)||Math.abs(x)<9)return -32;
         const p=SB.railPoint(survey,s,x);
-        if(G.at(p.x,p.z,margin)||net.clearance(p.x,p.z,margin,true)||!G.land(p.x,p.z)||SB.bankRoof(p.x,p.z,margin))return -32;
+        if(G.at(p.x,p.z,margin)||!G.land(p.x,p.z)||SB.bankRoof(p.x,p.z,margin))return -32;
+        if(canopy?net.reserved(p.x,p.z,canopy):net.clearance(p.x,p.z,margin,true))return -32;
         if(links.some(e=>SB.roadDistance2(e,p.x,p.z)<(7.5+margin)**2))return -32;
         const y=nature.floor(p.x,p.z);
         return y<-.2||SB.waterways?.wet(p.x,p.z,margin)?-32:y;
@@ -422,7 +470,10 @@ Object.assign(SB,(()=>{
         const p=SB.railPoint(survey,lot.s,lot.x);
         obstacle(tile,p.x,p.z,lot.r,nature.floor(p.x,p.z)+(lot.height||12));
       }
-      margin=2.8;
+      // A grove may belong to the adjoining line. Its crossed billboards,
+      // fronds and wind sway extend well beyond the trunk. Reserve a full
+      // mature crown against *all* railway centrelines at the junction.
+      margin=2.8;canopy=13.75;
       c.trunk=(p,height)=>obstacle(tile,ox+p.x,oz+p.z,Math.max(.21,height*.023),p.y+height);
       line.elev=s=>nature.floor(ox+point(s).x,oz+point(s).z);
       c.detail=!compact&&tile.d<320;
@@ -473,7 +524,7 @@ Object.assign(SB,(()=>{
       const pool=[];
       if(released){
         const d=Math.hypot(feet.x-released.p.x,feet.z-released.p.z);
-        if(player||d>715||clock-released.start>(released.next?72:25))released=null;
+        if(player||d>715||released.next&&clock-released.start>72)released=null;
         else pool.push({...released,...released.motion(clock),d,score:-600});
       }
       for(const {line,s} of near){
@@ -492,14 +543,14 @@ Object.assign(SB,(()=>{
       }
       pool.sort((a,b)=>a.score-b.score);
       const keep=new Map();
+      const own=player&&{line:player.section,dist:player.anchor,forward:!player.survey.reverse,length:player.length};
+      if(own)own.blocks=blocks(own.line,own.forward,own.dist,own.length);
       for(const item of pool){
         if(keep.size>=(compact?2:3))break;
-        if(player){
-          const eye=player.trip.track.point(player.trip.d,-2.57);
-          if(item.line!==player.section&&Math.hypot(eye.x-item.p.x,eye.z-item.p.z)<165)continue;
-        }
-        if([...keep.values()].some(q=>(q.line!==item.line||q.forward===item.forward)&&
-          Math.hypot(q.p.x-item.p.x,q.p.z-item.p.z)<255))continue;
+        const type=Number.isInteger(item.stock)?SB.railVista().Rail.trains[item.stock]:template(item.line).train;
+        item.length=traffic.get(item.key)?.model.setLength||26*(type.cars+2);
+        item.blocks=blocks(item.line,item.forward,item.dist,item.length);
+        if(own&&conflict(own,item)||[...keep.values()].some(q=>conflict(q,item)))continue;
         keep.set(item.key,item);
       }
       for(const [key,item] of traffic)if(!keep.has(key)){
@@ -507,27 +558,12 @@ Object.assign(SB,(()=>{
       }
       for(const spec of keep.values()){
         if(traffic.has(spec.key))continue;
-        const {RollingStock,AirAndSmoke}=SB.railVista(),source=template(spec.line);
-        const group=new T.Group();group.name='过路列车 · '+spec.line.name;group.fog=scene.fog;
-        const trip=Object.create(source);
-        if(Number.isInteger(spec.stock)){
-          trip.trainId=spec.stock;trip.train=SB.railVista().Rail.trains[spec.stock];
-        }
-        trip.track=Object.create(source.track);trip.open=false;trip.doors=0;trip.v=spec.speed;trip.power=.5;
-        const survey=spec.line.trips[+!spec.forward];
-        trip.stopAt=()=>trip.d;
-        trip.track.point=(s,u,y)=>SB.railPoint(survey,s,u,y);
-        // The native opposing model has the same meshes without unused cab UI.
-        // Keep the original passenger doors on trains which can be boarded.
-        const model=new RollingStock.Train(group,trip,trip.trainId,false);
-        model.lantern.visible=false;
-        const exhaust=model.type.type==='steam'?AirAndSmoke(group,trip,model,'low'):null;
-        world.add(group);
-        traffic.set(spec.key,{...spec,model,trip,group,exhaust,last:clock});
-        if(serial++)break;
+        spawn(spec);
+        if(serial++&&spec.key!==released?.key)break;
       }
     }
-    function frame(feet,mode,cam,dt,player,roster,bearing=0){
+    let lastSection=null,lastAnchor=0;
+    function frame(feet,mode,cam,dt,player,roster,bearing=0,motion){
       clock+=dt;
       motorTraffic(feet,mode,dt,bearing);
       if(!enabled&&!traffic.size||!near.length&&!traffic.size)return;
@@ -535,9 +571,14 @@ Object.assign(SB,(()=>{
       // One new detailed section per frame bounds the work at a junction.
       if(todo.length)section(todo.shift());
       api.Meadow.time.value=clock;
+      for(const m of platforms.values())m.userData.concourse(feet,motion);
       for(const tile of tiles.values())for(const move of tile.moving)move(clock);
+      if(player!==lastPlayer){lastPlayer=player;wait=0;}
       wait-=dt;
-      if(wait<=0){services(feet,player);wait=.28;}
+      if(wait<=0||player&&(player.section!==lastSection||Math.abs(player.anchor-lastAnchor)>46)){
+        services(feet,player);wait=.28;
+        lastSection=player?.section;lastAnchor=player?.anchor||0;
+      }
       let close=Infinity,source=null;
       for(const item of traffic.values()){
         const {line,trip,model,exhaust}=item;
@@ -558,6 +599,7 @@ Object.assign(SB,(()=>{
         if(exhaust)exhaust.update(dt,{lamps:SB.solar.night,wet:0},cam,0);
         for(const {p,map} of roster.values())if(map.parked&&Math.hypot(head.x-p.x,head.z-p.z+25)<390){
           const root=map.parked.userData.stock;
+          if(!root)continue;
           const survey=line.trips[+!item.forward];
           const start=survey.from===p.id,finish=survey.id===p.id;
           const xdir=(start?1:-1)*(survey.points[start?1:survey.points.length-2].x-p.x);
@@ -572,7 +614,7 @@ Object.assign(SB,(()=>{
       platforms.clear();lanes.clear();nearbyCars.length=0;
       traffic.clear();styles.clear();tiles.clear();clearances.clear();todo.length=0;
     }
-    return {refresh,frame,clearance,occupied,dispose,handover,passenger,traffic,tiles,platforms,lanes,world,get hasCars(){return nearbyCars.length>0;}};
+    return {refresh,frame,clearance,occupied,dispose,handover,reserve,passenger,traffic,tiles,platforms,lanes,world,get hasCars(){return nearbyCars.length>0;}};
   }
   return {railDistricts};
 })());

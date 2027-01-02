@@ -89,7 +89,7 @@ Object.assign(SB,(()=>{
         const label=document.createElement('span');
         const line=m.change&&SB.railNetwork().tracks.find(l=>l.id===m.change);
         const prefix=line?line.name+' · ':'';
-        if(i<t.next)label.textContent=prefix+(i<t.next-1?'已过站':t.open?'停靠':!i||dispatch.stops(i)?'已发车':'已通过');
+        if(i<t.next)label.textContent=prefix+(i===t.next-1&&t.open?'停靠':!i||dispatch.stops(i)?'已发车':'已通过');
         else labels.push({m,label,prefix,suffix:dispatch.required(i)?m.reverse?' · 换向':' · 终点':''});
         node.append(label);rows.append(node);
         if(i>=t.next&&!dispatch.required(i)){
@@ -136,7 +136,7 @@ Object.assign(SB,(()=>{
       q.hidden=!m||dispatch.required(t.next);
       if(!q.hidden){
         q.setAttribute('aria-pressed',String(scheduled));
-        q.textContent=(scheduled?'取消停靠 ':'停靠 ')+m.p.name;
+        q.textContent=(scheduled?'取消停靠 ':'改停 ')+m.p.name;
         q.title='申请或取消前方站停车'+(view.effective===2?' · 客室可按 L 查看站序':' · N');
       }
       const choices=$('railChoices');

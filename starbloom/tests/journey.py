@@ -30,8 +30,21 @@ def asset(route):
             land(o);
           }
           const port=id=>landAt(SB.earthIndex.get(id).gate);
-          window.check={port,landAt,look(y,p=0){targetYaw=yaw=y;targetPitch=pitch=p},itinerary,drive,board,get field(){return field;},fire,toggleFight,meet,cam,pos,move,base,atlas,travel,visit,systems,animals,scene,renderer,flora,jump,bridge,weather,label,land,launch,snapshot,loadSnapshot,selectPlan,placeBuilding,vel,palaces,
-            get ground(){return groundWorld;},get anchor(){return anchor;},
+          function walkPassage(){
+            const g=groundWorld,scene=g.scene;
+            let steps=0;
+            for(;g.route?.passage&&steps<1600;steps++){
+              const before=g.feet.clone();
+              g.walk(cam,0,0,g.bearing,0,.087);
+              if(g.scene!==scene||g.mode==='walk'&&g.feet.distanceTo(before)>Math.max(.85,walkingPace(false)*g.pace*.1))
+                throw Error('discontinuous station access '+steps);
+            }
+            if(g.route?.passage)throw Error('blocked station passage');
+            move(0);
+            return steps;
+          }
+          window.check={passage:walkPassage,port,landAt,look(y,p=0){targetYaw=yaw=y;targetPitch=pitch=p},itinerary,drive,board,get field(){return field;},fire,toggleFight,meet,cam,pos,move,base,atlas,travel,visit,systems,animals,scene,renderer,flora,jump,bridge,weather,label,land,launch,snapshot,loadSnapshot,selectPlan,placeBuilding,vel,palaces,
+            get crew(){return crew;},get countdown(){return countdown;},get ground(){return groundWorld;},get anchor(){return anchor;},
             clocks:()=>[t,animalTime,peopleTime],sizes:()=>[stamp,flora.size(),scene.children.length]};
           size();travel(0);""")
     route.fulfill(body=source, content_type=mime)

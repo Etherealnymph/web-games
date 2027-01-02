@@ -2,6 +2,50 @@
 Object.assign(SB,(()=>{
   // v1 globe saves used 1024 drawing units per degree. Old district
   // centres let a local pose (or a waypoint on a campus) survive rescaling.
+  // Coordinates and route lengths of the six pre-survey miniatures.
+  // Preserve a marked destination exactly, even from a different province.
+  const schools={
+    uestc:[11556683,-3419938,288,299,309,[0,267],2559,[[0,253],[2.1,183.3],[34.4,97.8],[43.6,-30.1],[69.8,21.2],[61.7,67.5],[157.6,151.8],[111.9,205.8],[8.9,126],[-78.4,58],[-38,49.7],[8.3,26.3],[-5.3,29.5],[1.5,-52.7],[31.2,-126.3],[87,-148],[55.8,-220.7],[-43.3,-172.3],[-108.6,-219.8],[-117.8,-150.9],[-124.1,-72.3],[-115.8,70.8],[-136.5,93.1],[-124.7,173.5],[-111.6,185.4],[-95.3,218.3]]],
+    zh1z:[12623766,-2478149,246,299,309,[0,259],1919,[[0,244.9],[0,213.2],[1.2,87.5],[4.1,11],[5.6,-118.4],[-17.9,-141.9],[-22.4,-190.4],[-62.1,-61],[72.5,54.4],[105.6,151.5],[60,87.5],[32.1,205.9],[-0.3,136.8],[-57.6,190.4]]],
+    hust:[12722941,-3392562,335,211,221,[0,183],985,[[0,168.7],[2.2,157.3],[-3.1,117.7],[-15.7,97],[-51.4,97.1],[-20.3,117.9],[45.9,128.1],[74.5,121.4],[106,47.2],[220.9,42.5],[212.6,31.3],[176.7,69],[194.4,76.8],[176.9,79],[107.8,111.4],[72,147.9],[24.5,155.3]]],
+    shahe:[11575408,-3411020,335,211,221,[0,166],1502,[[0,151.8],[-14.3,104.6],[-94.5,105.9],[-144,80],[-255.4,75.2],[-158.5,41.6],[-143.5,-12.2],[-147,-85],[-131.6,-144],[-49.8,-106.4],[-57.8,-55.1],[-85,5.2],[-36.4,67.5],[-7.2,34.3],[-21.8,-13.2],[36.8,-24.5],[73.7,-16.1],[47.7,70.7],[83.3,65.6],[52.8,107.9]]],
+    yuquan:[13356753,-3365541,335,232,242,[0,117],1394,[[0,102.8],[-32.7,91],[-59.6,72.7],[-110.4,60.9],[-147.4,47.5],[-150.4,17.6],[-183.4,27.9],[-211.6,70.6],[-188.9,122.5],[-166.5,138.6],[-157.7,168.3],[-106.9,153.2],[-119,96.1],[-113.1,36.7],[-64.9,-16.4],[-93.4,-77],[-41.8,-171.6],[-17.8,-133.2],[-6.4,-80.7],[23,-54],[34.3,-34],[17.9,12.7],[-59.7,-8.8],[-36.4,20.3],[-29.2,83.1]]],
+    zijingang:[13352861,-3370323,335,236,246,[0,207],2172,[[0,192.5],[-21,139.6],[-36.7,150],[-162.7,96.3],[-223.1,133.9],[-238.9,87.7],[-229,39],[-106.3,66.4],[-45.4,29.5],[-29.8,6],[-171.1,-6.3],[-211.1,-65.9],[-132,-98.5],[-98.5,-61.7],[-3.8,-48.9],[-5.4,-172.3],[63.3,-114.7],[59.2,-82.6],[104.4,-54.2],[157.6,-110.2],[163.5,-67],[210.5,-55.7],[177.7,-0.5],[104.5,-25.7],[135.7,15.9],[93.7,58.2],[147.6,116.1],[53.4,141.4]]]
+  };
+  function upgradeCampus(ground,projected){
+    const {feet,earth:e,area}=ground,G=SB.earthGeo;
+    if(e.campusVersion!=null||!G.index.get('uestc')?.campus?.axis)return;
+    function pose(p,x,z,isTarget){
+      const [cx,cz,rx,north,south,entry,,points]=schools[p.id];
+      const u=x-(projected?cx:p.x),v=z-(projected?cz:p.z);
+      if(Math.abs(u)>rx+3||v<-north-3||v>south+3)return;
+      if(Math.hypot(u-entry[0],v-entry[1])<6)return p.gate;
+      let best=Infinity,nearest=0;
+      for(let i=0;i<points.length;i++){
+        const d=Math.hypot(u-points[i][0],v-points[i][1]);
+        if(d<best){best=d;nearest=i;}
+      }
+      if(isTarget&&best>1.1)return;
+      return p.spots[nearest]||p.gate;
+    }
+    for(const t of [e.target,e.connection?.point])if(t&&Number.isFinite(t.x+t.z)){
+      for(const id in schools){
+        const q=pose(G.index.get(id),t.x,t.z,true);
+        if(q){t.x=q.x;t.z=q.z;break;}
+      }
+    }
+    const p=G.index.get(area);
+    if(p?.campus&&schools[area]&&['tour','car','walk'].includes(e.mode)){
+      const q=pose(p,feet[0],feet[2],false);
+      if(q){
+        const at=e.mode==='tour'?p.gate:q;
+        feet[0]=at.x;feet[2]=at.z;feet[1]=0;
+        if(e.mode==='tour'&&Number.isFinite(e.tour)&&e.tour>=0&&e.tour<=30000)
+          e.tour=e.tour/schools[area][6]*(p.campus.motion.length||schools[area][6]);
+      }
+    }
+    e.campusVersion=1;
+  }
   let legacy;
   function upgrade(ground){
     const {feet,earth:e,area}=ground,G=SB.earthGeo;
@@ -53,6 +97,7 @@ Object.assign(SB,(()=>{
     check(Number.isInteger(state.weather)&&Math.abs(state.weather)<=2147483648);
     check(['jade','peach','night'].includes(state.avatar));
     check(!state.anchor||body(state.anchor));
+    if(state.crew!=null)check(!state.ground&&!state.anchor&&SB.validCrew(state.crew));
     if(state.cleared!==undefined)check(Array.isArray(state.cleared)&&state.cleared.length<=SB.earthPlaces.length&&state.cleared.every(id=>SB.earthIndex.has(id)));
     if(state.liberated!==undefined)check(Array.isArray(state.liberated)&&state.liberated.length<=SB.models.cities.length&&state.liberated.every(id=>SB.earthIndex.get(id)?.city));
     if(state.records!==undefined){
@@ -66,7 +111,14 @@ Object.assign(SB,(()=>{
       for(const [id,record] of Object.entries(log)){
         check(SB.stopById(id)&&record&&typeof record==='object'&&!Array.isArray(record));
         for(const [name,n] of Object.entries(record)){
-          if(name==='plots'){
+          if(['dockings','manualDocks','inspection'].includes(name)){
+            check(['jiuquan','rift'].includes(id)&&Number.isInteger(n)&&n>=0&&
+              n<=(name==='inspection'?(id==='rift'?31:15):name==='manualDocks'?(record.dockings||0):1e9));
+          }else if(name==='rooms'){
+            const site=SB.earthIndex.get(id)?.campus;
+            check(site&&Array.isArray(n)&&n.length<=1024&&new Set(n).size===n.length&&
+              n.every(i=>Number.isInteger(i)&&i>=0&&(site.school?i<1024:site.entries?.some(a=>a[3]===i))));
+          }else if(name==='plots'){
             check(Array.isArray(n)&&n.length<=32);
             const p=SB.earthIndex.get(id);
             for(const plot of n)check(vector(plot)&&number(plot[0],p.rx)&&number(plot[1],Math.max(p.north,p.south))&&
@@ -81,11 +133,38 @@ Object.assign(SB,(()=>{
       const {feet,earth,id}=state.ground;
       check(vector(feet));
       if(earth){
+        const projected=earth.globe===2;
         upgrade(state.ground);
         check(earth.globe===2);
+        upgradeCampus(state.ground,projected);
         const {mode,air,bearing,target,first}=earth,G=SB.earthGeo;
         check(id==='ocean'&&number(feet[0],G.width/2)&&number(feet[2],G.pole)&&number(feet[1],3000));
         check(['walk','car','plane','boat','ship','train','tour'].includes(mode)&&number(air,2800)&&air>=0&&number(bearing)&&typeof first==='boolean');
+        if(earth.passage){
+          const {id,side,leave,pace,lift,board}=earth.passage,stop=SB.stopById(id);
+          check(mode==='walk'&&!target&&stop?.lines&&[-1,1].includes(side)&&typeof leave==='boolean'&&
+            [1,2,4].includes(pace)&&Math.hypot(stop.x-feet[0],stop.z-feet[2])<180);
+          const a=SB.stationAccess(stop);
+          check(feet[1]>=a.base-.55&&feet[1]<=a.top+.55);
+          if(lift){
+            const l=a.lifts.find(q=>q.s===lift.s),duration=(a.top-a.base)/3.6+.9;
+            check(l&&typeof lift.down==='boolean'&&typeof lift.cancel==='boolean'&&
+              number(lift.elapsed,duration+.85)&&lift.elapsed>=0);
+            const q=a.point(l.u,l.v),t=SB.clamp((lift.elapsed-.42)/duration,0,1);
+            const y=(a.top-a.base)*t*t*(3-2*t);
+            check(Math.hypot(q.x-feet[0],q.z-feet[2])<.09&&Math.abs(feet[1]-(lift.down?a.top-y:a.base+y))<.09);
+          }
+          if(board){
+            const to=SB.stopById(board.destination);
+            check(!leave&&to?.lines&&SB.trainTrip(stop,to,board.sections)&&
+              typeof board.auto==='boolean'&&typeof board.passenger==='boolean'&&
+              number(board.dwell,25)&&board.dwell>=0&&number(board.time,1.36)&&board.time>=0);
+            for(const [k,n] of [['stock',40],['weather',12],['view',12]])
+              check(Number.isInteger(board[k])&&board[k]>=0&&board[k]<n);
+            if(board.seat!==undefined)check(Number.isInteger(board.seat)&&board.seat>=0&&board.seat<60);
+            check(Array.isArray(board.calls)&&board.calls.length<=258&&board.calls.every(k=>!!SB.stopById(k)?.lines));
+          }
+        }
         if(earth.fixed!=null)check(mode==='plane'&&typeof earth.fixed==='boolean');
         if(earth.runway!=null)check(mode==='plane'&&G.index.get(earth.runway)?.kind==='air');
         if(earth.trial){
@@ -102,7 +181,10 @@ Object.assign(SB,(()=>{
         if(mode==='tour'){
           const p=G.at(feet[0],feet[2]);
           check((p?.campus||p?.scroll)&&p.id===target?.id&&number(earth.tour,30000)&&earth.tour>=0);
-          if(earth.cloudStop!==undefined)check(p.painting?.stops.some(q=>q[0]===earth.cloudStop));
+          if(earth.cloudStop!==undefined)check(p.painting?.stops.some(q=>q[0]===earth.cloudStop)||
+            p.campus?.spots.some((_,i)=>p.id+'-'+i===earth.cloudStop));
+          if(earth.rideRate!==undefined)check(p.campus&&[.5,1,1.5,2,50,80].includes(earth.rideRate));
+          if(earth.cab!==undefined)check(p.campus&&(earth.cab===0||earth.cab===1));
         }
         if(mode==='train'){
           const from=SB.stopById(earth.rail?.from),to=SB.stopById(target?.id);
@@ -114,6 +196,7 @@ Object.assign(SB,(()=>{
           const rail=earth.rail;
           for(const [k,n] of [['stock',40],['weather',12],['view',12]])
             if(rail[k]!==undefined)check(Number.isInteger(rail[k])&&rail[k]>=0&&rail[k]<n);
+          if(rail.seat!==undefined)check(Number.isInteger(rail.seat)&&rail.seat>=0&&rail.seat<60);
           if(rail.rate!==undefined)check([.5,1,2,4,8,16,64,256,1024].includes(rail.rate));
           for(const k of ['open','walking'])if(rail[k]!==undefined)check(typeof rail[k]==='boolean');
           const at=SB.sampleTrack(trip,earth.rail.distance);
@@ -125,6 +208,10 @@ Object.assign(SB,(()=>{
             next<stop.landing.path.length&&G.at(feet[0],feet[2])===stop.landing.p);
         }
         const link=earth.connection;
+        if(earth.onFoot!==undefined)check(earth.onFoot===true&&mode==='walk'&&target&&
+          G.at(feet[0],feet[2])?.campus&&G.at(target.x,target.z)===G.at(feet[0],feet[2]));
+        if(target?.floorKey!=null)check(earth.onFoot&&G.at(target.x,target.z)?.campus?.school&&
+          typeof target.floorKey==='string'&&/^\d{1,10}\/\d{1,2}\/\d{1,4}$/.test(target.floorKey));
         if(earth.boarding!==undefined){
           const to=SB.stopById(target?.id),pier=to?.quay||to?.landing;
           check(earth.boarding===true&&mode==='walk'&&pier?.walk&&
@@ -167,7 +254,7 @@ Object.assign(SB,(()=>{
   function downloadJourney(data){
     const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');
-    a.download='Starbloom-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+    a.download='Star-Sea-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
     a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
   return {readJourney,downloadJourney};

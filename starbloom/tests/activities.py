@@ -123,9 +123,10 @@ def classrooms(page):
           const f=check.field,g=check.ground,completed=[];
           for(let i=0;i<6;i++){
             if(!f.command(4))throw Error('missing lesson '+id+i);
-            for(let j=0;j<900&&g.cruising;j++)check.move(.08);
+            if(g.cruising)g.travelPace();
+            for(let j=0;j<8800&&g.cruising;j++)check.move(.08);
             const {lesson,selected}=f.session.state;
-            if(!lesson)throw Error('unreachable '+g.area.spots[selected].name);
+            if(!lesson)throw Error('unreachable '+id+' '+g.area.spots[selected].name+' '+g.mode+' '+g.route?.remaining);
             const idx=lesson.room.n,answer=[1,0,2,0,1,2][idx];
             if(i===0){
               f.command((answer+1)%3);
@@ -139,7 +140,9 @@ def classrooms(page):
           const {tokens}=check.snapshot().journal[id];
           return [completed.sort(),tokens,f.session.state.passed,g.mode,g===check.ground];
         }""",area)
-        assert result==[list(range(6)),90,6,'car',True],result
+        # The Zhuhai gym is on a raised terrace. The last approach uses its
+        # real staircase and subsequent short legs stay on foot.
+        assert result==[list(range(6)),90,6,'walk' if area=='zh1z' else 'car',True],(area,result)
     print('PASS all 36 school stops, in-place classroom controls and one-time rewards',flush=True)
 
 

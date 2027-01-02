@@ -19,7 +19,7 @@ Object.assign(SB,(()=>{
       }
     }
     if(p.campus){
-      for(const [h,a] of p.campus.blocks){
+      for(const [h,a] of SB.campusChart(p).blocks){
         if(h<4.1||a.length<6)continue;
         const xs=a.filter((_,i)=>i%2===0),zs=a.filter((_,i)=>i%2!==0);
         const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...zs),v=Math.max(...zs);
@@ -52,6 +52,7 @@ Object.assign(SB,(()=>{
       b.box(0x77838a,0,7,-25,202,1.64,6);b.box(0x25bda5,0,12,-15,152,.81,10);
       block(0,-11,46,8,8);
       for(const s of [-1,1])block(s*39,-1,28,21,11);
+      for(const lot of SB.stationLots(p))block(...lot);
     }else if(p.yards){
       for(const [,x] of p.yards){
         b.box(0x2c535d,x,1,0,80,2,66);
@@ -77,8 +78,9 @@ Object.assign(SB,(()=>{
     const west=p.id==='bay'||!!p.scroll;
     const [ex,ez]=p.entry;
     const node=new T.Group();parent.add(node);
-    node.position.set(west?-p.rx+11:p.precinct?.native?ex:0,0,west?ez:p.south-13);
+    node.position.set(west?-p.rx+11:p.campus?.east?p.rx-31:p.campus||p.precinct?.native?ex:0,0,west||p.campus?.east?ez:p.south-(p.campus?31:13));
     if(west)node.rotation.y=-Math.PI/2;
+    else if(p.campus?.east)node.rotation.y=Math.PI/2;
     const b=new M.Batch(),length=Math.max(6,Math.min(12,p.name.length*1.29));
     for(const x of [-5.4,5.4])b.cyl(x,2.88,0,.11,.16,5.76,0x63747b,8);
     b.box(0,5.6,0,11.18,.2,.19,0x627784);
@@ -156,7 +158,7 @@ Object.assign(SB,(()=>{
     let focus=null,elapsed=0,neighbours=[],lastX=Infinity,lastZ=Infinity,showDocks=false;
     function load(p,prepared){
       if(active.has(p))return active.get(p);
-      const map=prepared||(p.id==='home'?SB.settlement(body,buildings,compact):SB.localMap(p));
+      const map=prepared||(p.id==='home'?SB.settlement(body,buildings,compact):SB.localMap(p,compact));
       if(p.precinct)SB.attachWorks(map,p,journey);
       const root=new T.Group();root.position.set(p.x,0,p.z);
       root.add(map.scene);
@@ -212,13 +214,13 @@ Object.assign(SB,(()=>{
         const d=Math.max(Math.abs(p.x-x)-p.rx,p.z-p.north-z,z-p.z-p.south);
         const item=active.get(p);
         const heavy=p.scroll||p.track!=null||p.id==='bay';
-        const radius=p.outer?1230:heavy?98:compact?106:155;
+        const radius=p.outer?1230:p.campus?(compact?180:282):heavy?98:compact?106:155;
         const near=(detailed||p.precinct?.classic&&air<735||p.zone&&air<360||p.monument&&air<p.monument.peak+85)&&d<(item?radius+85:radius);
         const tall=p.monument&&p.monument.peak>80;
         const preview=air<850&&d<(tall?(compact?2280:3060):Math.min(1450,(compact?460:630)+air*1.75));
         const stage=!heavy&&p.id!=='home';
-        if(stage&&!item&&d<radius+148&&(air<300||near||p.monument&&air<p.monument.peak+85)){
-          if(!pending.has(p))pending.set(p,SB.stageMap(p));
+        if(stage&&!item&&d<radius+(p.campus?400:148)&&(air<300||near||p.monument&&air<p.monument.peak+85)){
+          if(!pending.has(p))pending.set(p,SB.stageMap(p,compact));
           // Approaching on a road normally gives us several seconds to spread
           // out the work. A direct orbital landing needs the floor immediately.
           const ready=pending.get(p).advance(near&&d<32?Infinity:deadline);
@@ -266,17 +268,14 @@ Object.assign(SB,(()=>{
           const b=M.ink.boundsFor(p.scroll);
           if(Math.abs(u)>b.x-2||Math.abs(v)>b.z-2)return .09;
         }
-        return p.kind==='rail'?map.floor(u,v,r,fromY):map.floor(u,v,r);
+        return p.kind==='rail'||p.campus?map.floor(u,v,r,fromY):map.floor(u,v,r);
       }
-      if(r<=.4&&fromY>5){
-        const p=SB.railHalt({x,y:fromY,z});
-        if(p&&Math.abs(p.y+1.023-fromY)<.56){
-          const a=x-p.x,b=z-p.z,co=Math.cos(p.bearing),si=Math.sin(p.bearing);
-          const side=Math.abs(a*co-b*si),along=-(a*si+b*co);
-          if(side<5.13+r||side>13.98-r||Math.abs(along)>101-r)return null;
-          if(Math.abs(side-9.7)<.22+r&&Math.abs(along-8*Math.round(along/8))<.2+r)return null;
-          if(Math.abs(side-8.29)<.45+r&&Math.abs(along-11.85-24*Math.round((along-11.85)/24))<1.8+r)return null;
-          return p.y+1.023;
+      if(r<=.4){
+        const p=SB.railHalt({x,z,y:fromY});
+        if(p){
+          const a=SB.stationAccess(p),{u,v}=a.local(x,z);
+          const h=a.passage(u,v,r,fromY);
+          if(h!==undefined)return h;
         }
       }
       if(r&&railway.clearance(x,z,r))return null;
@@ -301,13 +300,20 @@ Object.assign(SB,(()=>{
         if(!under&&(Math.abs(u)>p.rx-5.4||v>p.south-5.4||v<5.4-p.north)&&nature.floor(x,z)>.04)return false;
         return true;
       }
+      if(!under){
+        const station=SB.railHalt({x,z,y:0});
+        if(station){
+          const a=SB.stationAccess(station),{u,v}=a.local(x,z);
+          if(a.inside(u,v,-.13))return false;
+        }
+      }
       return nature.flooded(x,z,under);
     }
     function waterLevel(x,z){
       const p=G.at(x,z);
       return p?.monument&&!p.span?-.026:p?.id==='bay'?SB.bayLevel(z-p.z):p?.scroll?-.43:p?.precinct?.native?.032:p?.precinct?.relief&&z-p.z>=(p.precinct.classic?.park||0)-144?-.08:-.29;
     }
-    function tick(feet,mode,speed,yaw,pitch,camera,dt,train=null,bearing=yaw){
+    function tick(feet,mode,speed,yaw,pitch,camera,dt,train=null,bearing=yaw,motion){
       elapsed+=dt;
       for(const dock of docks.values())dock.userData.rock?.(elapsed);
       const item=active.get(focus);
@@ -315,9 +321,11 @@ Object.assign(SB,(()=>{
       for(const {map,p} of active.values()){
         // The embankment and Westminster remain in view from each other.
         // Keep their clock hands and wheel moving across the district seam.
-        map.animateSite?.(elapsed);
+        map.animateSite?.(elapsed,mode==='tour'&&focus===p,feet,mode);
         if(map.parked){
-          map.parked.userData.stock.visible=mode!=='train'||Math.hypot(feet.x-p.x,feet.z-p.z+25)>410;
+          map.concourse?.(feet,motion);
+          const {stock}=map.parked.userData;
+          if(stock)stock.visible=!train||Math.hypot(feet.x-p.x,feet.z-p.z+25)>410;
           if(focus===p)map.parked.userData.animate?.(elapsed);
         }
       }
@@ -344,7 +352,7 @@ Object.assign(SB,(()=>{
           }else map.update(elapsed,cam,local,yaw,pitch,speed);
         }
       }
-      railway.frame(feet,mode,camera,dt,train,active,bearing);
+      railway.frame(feet,mode,camera,dt,train,active,bearing,motion);
       people.frame(item,feet,mode,speed,dt,camera,docks);
       nature.frame(camera,dt);
     }
@@ -358,7 +366,13 @@ Object.assign(SB,(()=>{
     // A floating render origin preserves millimetre details even on the other side of Earth.
     // Logical coordinates (including cameras used by combat and saves) always remain global.
     function render(renderer,camera){
+      const room=active.get(focus)?.map.roomView;
+      if(room)return room(renderer,camera,exterior);
+      return exterior(renderer,camera);
+    }
+    function exterior(renderer,camera){
       const item=active.get(focus);
+      for(const {map} of active.values())map.paint?.(camera);
       if(item)origin.copy(item.root.position);
       else origin.set(Math.floor(camera.position.x/128)*128,0,Math.floor(camera.position.z/128)*128);
       // Aerial shots need more depth precision for paving, water and quays.

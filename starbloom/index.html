@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>Starbloom · 地球漫游</title>
+<title>Star Sea · 地球漫游</title>
 <meta name="theme-color" content="#071124">
 <link rel="icon" type="image/svg+xml" href="art/icon.svg">
 <script src="settings.js"></script>
@@ -40,7 +40,7 @@
 </head>
 <body>
 <canvas id="sky" aria-label="实时三维宇宙花园，拖动旋转视角"></canvas>
-<div id="loading"><img src="art/icon.svg" alt=""><strong>Starbloom</strong><span>正在点亮星海</span><i></i></div>
+<div id="loading"><img src="art/icon.svg" alt=""><strong>Star Sea</strong><span>欢迎来到我的世界</span><i></i></div>
 <svg style="display:none" aria-hidden="true">
   <symbol id="sound" viewBox="0 0 24 24"><path d="M4 10V14M8 6V18M12 3V21M16 8V16M20 10V14"/></symbol>
   <symbol id="camera" viewBox="0 0 24 24"><path d="M5 6H8L10 3H14L16 6H19Q22 6 22 9V17Q22 20 19 20H5Q2 20 2 17V9Q2 6 5 6Z"/><circle cx="12" cy="13" r="4"/></symbol>
@@ -59,7 +59,7 @@
 </svg>
 <div id="ui">
   <header>
-    <button class="logo" data-act="home" title="回到初始花园"><img alt="" src="art/icon.svg">Starbloom</button>
+    <button class="logo" data-act="home" title="回到初始花园"><img alt="" src="art/icon.svg">Star Sea</button>
     <button data-act="earthQuick" title="打开地球全图，选择降落点 (T)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.1" ry="9.5"/><path d="M2.5 12h19M4.4 6.4q7.6 3 15.2 0M4.4 17.6q7.6-3 15.2 0"/></svg>
       地球图
@@ -73,6 +73,14 @@
       <button data-act="settings" title="设置"><svg><use href="#tune"/></svg></button>
     </nav>
   </header>
+  <section id="welcome" aria-labelledby="welcome-title">
+    <span lang="en">Star Sea</span>
+    <h1 id="welcome-title">欢迎来到我的世界</h1>
+    <div>
+      <button data-act="begin" title="进入星海 (Enter)">自由漫游<svg><use href="#right"/></svg></button>
+      <button data-act="startEarth" title="选择地球落点 (T)">探索地球</button>
+    </div>
+  </section>
   <div id="aim" hidden></div>
   <div id="touchdown" hidden aria-hidden="true"><i></i><span></span></div>
   <div id="verse" hidden></div>
@@ -95,11 +103,13 @@
   </div>
   <div id="launchStatus" hidden>
     <div><b id="launchVehicle"></b><span id="launchStage"></span></div>
+    <button data-act="launchView" title="切换宇航员视角 (V)" hidden>舱外视角</button>
     <button data-act="skipLaunch" title="跳过发射过程 (U)">跳过</button>
     <button data-act="abortLaunch" title="返回发射场 (Esc)">返回</button>
   </div>
   <aside id="orbitTools" hidden aria-label="近地轨道观测">
-    <div><b id="satName"></b><span id="satDetail"></span></div>
+    <div><b id="satName"></b><span id="satDetail"></span>
+      <button data-act="downlink" hidden title="打开地球图，查看空间站地面轨迹 (T)"></button></div>
     <div class="orbitButtons">
       <button data-act="previousSat" title="上一个航天器 ([)">‹</button>
       <button data-act="nextSat" title="下一个航天器 (])">›</button>
@@ -108,9 +118,22 @@
       <button data-act="leaveSat" title="结束观测 (U)">自由飞行</button>
     </div>
   </aside>
+  <div id="crewReticle" hidden></div>
+  <canvas id="crewDeck" hidden width="380" height="292" aria-label="空间站舱图，点击实验位置可导航"></canvas>
+  <aside id="crewGuide" hidden>
+    <b id="crewHeadline"></b><span id="crewHint"></span>
+  </aside>
+  <div id="crewKeys" hidden>
+    <button data-act="crewMain" hidden></button>
+    <button data-act="crewNext" hidden></button>
+    <button data-act="crewBack" hidden></button>
+    <button data-act="crewView" hidden></button>
+    <button data-act="crewFree" hidden></button>
+    <button data-act="crewExit" hidden></button>
+  </div>
   <aside id="navigator" hidden>
     <button id="radar" data-act="earth" aria-label="打开地球全图"><canvas id="miniEarth" width="340" height="340"></canvas></button>
-    <div id="turns" hidden><strong></strong><span></span></div>
+    <div id="turns" hidden><strong></strong><span id="passBy" hidden></span><span></span></div>
   </aside>
   <aside id="playfield" aria-label="实地任务" hidden>
     <div class="playHeader"><b id="playTitle"></b><strong id="playValue"></strong>
@@ -167,7 +190,7 @@
     </div>
     <div class="help"><span>拖动环视</span><span><kbd>W A S D</kbd> 飞行</span><span><kbd>Q E</kbd> 升降</span><span><kbd>F</kbd> 互动</span><span><kbd>M</kbd> 星图</span></div>
   </footer>
-  <div id="touch"><div id="joy" role="group" aria-label="方向滑杆"><i></i><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M45 13l5-5 5 5M45 87l5 5 5-5M13 45l-5 5 5 5M87 45l5 5-5 5"/></svg></div><div><button data-hold="ShiftLeft" title="加速脱离引力">⇧</button><button data-hold="KeyE" title="升高">＋</button><button data-hold="KeyQ" title="降低">−</button></div></div>
+  <div id="touch"><div id="joy" role="group" aria-label="方向滑杆"><i></i><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M45 13l5-5 5 5M45 87l5 5 5-5M13 45l-5 5 5 5M87 45l5 5-5 5"/></svg></div><div><button data-act="crewBrake" aria-label="停止相对运动">停稳</button><button data-act="crewCentre" aria-label="回正飞船视角">回正</button><button data-hold="ShiftLeft" title="加速脱离引力">⇧</button><button data-hold="KeyE" title="升高">＋</button><button data-hold="KeyQ" title="降低">−</button></div></div>
   <div class="flight-keys"><span><kbd>A D</kbd> 转向</span><span><kbd>Q E</kbd> 升降</span><span><kbd>W S</kbd> 调速</span><span><kbd>空格</kbd> 悬停</span></div>
 </div>
 <div id="notice" role="status" hidden></div>
@@ -194,6 +217,11 @@
       <button id="zoomIn" aria-label="放大地图">＋</button>
       <button id="zoomOut" aria-label="缩小地图">−</button>
     </div>
+    <div id="floorPicker" role="group" aria-label="教学楼层" hidden>
+      <button id="floorLess" title="查看较低楼层" aria-label="查看较低楼层">−</button>
+      <button id="floorToggle" title="切换校园总图和楼层图">楼层图</button>
+      <button id="floorMore" title="查看较高楼层" aria-label="查看较高楼层">＋</button>
+    </div>
     <div id="mapScale"></div>
     <a id="mapCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" hidden>© OpenStreetMap contributors · OpenMapTiles / OpenFreeMap</a>
     <div id="mapKey"><span>当前位置</span><span>城市</span><span>景点</span><span>玩法</span><span>车站</span><span>机场</span><span>自然</span><span>航天</span>
@@ -202,6 +230,7 @@
       <button data-layer="铁路" title="展开铁路网和车站">铁路</button>
     </div>
     <div id="mapPlans" role="group" aria-label="切换路线预览" hidden>
+      <button data-route="walk" hidden>步行</button>
       <button data-route="road" hidden>公路</button>
       <button data-route="rail" hidden>铁路</button>
       <button data-route="water" hidden>水路</button>
@@ -213,6 +242,7 @@
     <div class="mapDesc" aria-live="polite"><small id="atlasType"></small><strong id="atlasName"></strong><span id="atlasDetail"></span><span id="atlasGuide"></span></div>
     <div class="mapActions">
       <button id="mapCancel" hidden>结束导航</button>
+      <button id="mapWalk" hidden>步行前往</button>
       <button id="mapDrive">公路导航</button>
       <button id="mapTrain" hidden>乘列车</button>
       <button id="mapBoat" hidden>航道导航</button>
@@ -253,6 +283,9 @@
 <script src="geography.js"></script>
 <script src="orbital-craft.js"></script>
 <script src="space-traffic.js"></script>
+<script src="crew-models.js"></script>
+<script src="station-interior.js"></script>
+<script src="crew-flight.js"></script>
 <script src="climate.js"></script>
 <script src="civil-life.js"></script>
 <script src="highways-data.js"></script>
@@ -260,6 +293,7 @@
 <script src="rivers-data.js"></script>
 <script src="riverbanks-data.js"></script>
 <script src="waterways.js"></script>
+<script src="station-access.js"></script>
 <script src="railways.js"></script>
 <script src="railvista-core.js"></script>
 <script src="rail-dispatch.js"></script>
@@ -275,6 +309,7 @@
 <script src="exhibits.js"></script>
 <script src="launchpads.js"></script>
 <script src="terminals.js"></script>
+<script src="campus-scene.js"></script>
 <script src="campuses.js"></script>
 <script src="excursions.js"></script>
 <script src="sentinels.js"></script>
@@ -301,6 +336,8 @@
 <script src="sights.js"></script>
 <script src="mistport.js"></script>
 <script src="tactics.js"></script>
+<script src="school-floors.js"></script>
+<script src="campus-visit.js"></script>
 <script src="activities.js"></script>
 <script src="arcade.js"></script>
 <script src="labs.js"></script>

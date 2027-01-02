@@ -409,9 +409,9 @@ SB.cartography=(()=>{
         }
       }
     }
-    const start=route.i||1,blocks=!air&&chunks(route.points);
+    const start=route.i||1,blocks=!air&&!route.foot&&chunks(route.points);
     const rx=(w*.5+12)/k,rz=(h*.5+12)/k;
-    for(let index=start;index<route.points.length;index++){
+    for(let index=start;index<(route.lastCar!=null?route.lastCar+1:route.points.length);index++){
       if(blocks&&index>start&&!(index%stride)){
         const b=blocks[index/stride];
         if(b.r<x-rx||b.l>x+rx||b.s<z-rz||b.n>z+rz){
@@ -439,7 +439,7 @@ SB.cartography=(()=>{
     c.lineJoin=c.lineCap='round';
     if(air)c.setLineDash([7,6]);
     c.lineWidth=mini?5:7;c.strokeStyle='#0a3339df';c.stroke();
-    const color=air?'#cbaaff':route.kind==='rail'?'#ffd36c':route.kind==='water'?'#7cf5ff':'#6cffe1';
+    const color=air?'#cbaaff':route.onFoot?'#ffdf92':route.kind==='rail'?'#ffd36c':route.kind==='water'?'#7cf5ff':'#6cffe1';
     c.lineWidth=mini?2.8:4.2;c.strokeStyle=color;c.stroke();
     c.setLineDash([]);
     for(const [cx,cy,a] of arrows){
@@ -447,6 +447,14 @@ SB.cartography=(()=>{
       c.beginPath();c.moveTo(-5,-5);c.lineTo(3,0);c.lineTo(-5,5);
       c.strokeStyle='#102c40';c.lineWidth=5.8;c.stroke();
       c.strokeStyle='#ffffff';c.lineWidth=2.7;c.stroke();c.restore();
+    }
+    if(route.foot){
+      c.beginPath();c.setLineDash([4,5]);c.lineWidth=mini?2:3;c.strokeStyle='#ffdf92';
+      for(const q of route.foot)c.lineTo((q.x-x)*k+w/2,(q.z-z)*k+h/2);
+      c.stroke();c.setLineDash([]);
+      const px=(route.end.x-x)*k+w/2,py=(route.end.z-z)*k+h/2;
+      dot(c,px,py,mini?4:9.6,'#365b72','#cfecfa',1.1);
+      if(!mini)text(c,'P',px,py,'#e5f6ff',13,750);
     }
     if(route.via||route.walkTo){
       const target=route.walkTo||route.spot;

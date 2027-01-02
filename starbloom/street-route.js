@@ -71,16 +71,18 @@ SB.streetRoute=(()=>{
   }
   function router(p,map,columns,props,floor,extras=[]){
     let grid,tree;
+    const foot=!!map?.onFoot;
     const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
     const local=a=>({x:a.x-p.x,z:a.z-p.z});
     const global=a=>({x:a.x+p.x,z:a.z+p.z});
     function clear(a,b,pad){
-      const n=Math.max(1,Math.ceil(distance(a,b)/.53));
+      if(foot)return map.crossing(a,b);
+      const n=Math.max(1,Math.ceil(distance(a,b)/(map?.raster?.4:.53)));
       let last;
       for(let k=0;k<=n;k++){
         const x=a.x+(b.x-a.x)*k/n,z=a.z+(b.z-a.z)*k/n;
         const y=floor(x,z,pad);
-        if(y==null||p.monument&&Math.abs(y-last)>.4)return false;
+        if(y==null||(p.monument||map?.raster)&&Math.abs(y-last)>.32)return false;
         last=y;
       }
       return true;
@@ -116,6 +118,151 @@ SB.streetRoute=(()=>{
       }
       return line;
     }
+    // The unscaled university plans have millions of cells. Avoid one JS
+    // object and two map entries per visit. A blocked goal (e.g. a lake or
+    // staircase) returns the closest reachable point on this same component.
+    function campusPath(a,b,start,goal,retries=0){
+      const {w,h,cost,read,pitch,point}=grid,gy=Math.floor(goal/w),gx=goal-gy*w;
+      // Reserve scores only for the streets explored. Recycle small spans
+      // between requests instead of retaining a 100 MB full-campus buffer.
+      const pages=grid.pages??=new Array(Math.ceil(cost.length/256));
+      const touched=grid.touched??=[],pool=grid.pool??=[];
+      while(touched.length){
+        const key=touched.pop();
+        if(pool.length<8192)pool.push(pages[key]);
+        pages[key]=undefined;
+      }
+      const heap=grid.heap??={cells:new Int32Array(4096),rank:new Float64Array(4096)};
+      const delta=[1,-1,w,-w,w+1,w-1,1-w,-w-1];
+      const estimate=i=>{
+        const y=Math.floor(i/w),dx=Math.abs(i-y*w-gx),dy=Math.abs(y-gy);
+        return Math.max(dx,dy)+.415*Math.min(dx,dy);
+      };
+      let count=0;
+      function put(i,code,d){
+        const key=i>>>8;
+        let page=pages[key];
+        if(!page){
+          page=pages[key]=pool.length?pool.pop().fill(0):new Uint32Array(256);
+          touched.push(key);
+        }
+        const prev=page[i&255];
+        if(prev&&(prev&16||prev>>>5<=d))return;
+        page[i&255]=d*32+code;
+        if(count===heap.cells.length){
+          for(const key of ['cells','rank']){
+            const buf=heap[key];heap[key]=new buf.constructor(count*2);heap[key].set(buf);
+          }
+        }
+        const {cells,rank}=heap,f=d+estimate(i)*(foot?197:190);
+        let k=count++;
+        while(k){
+          const j=(k-1)>>1;
+          if(rank[j]<=f)break;
+          cells[k]=cells[j];rank[k]=rank[j];k=j;
+        }
+        cells[k]=i;rank[k]=f;
+      }
+      // A viewpoint may be on water or behind a railing. Find the minimum
+      // possible distance to a traversable cell first. Once it is reached
+      // there is no need to search every road on the other side of the lake.
+      let closest=read(goal)?0:Infinity;
+      const rings=Math.ceil((foot?16:65)/pitch);
+      for(let d=1;d<closest&&d<=rings;d++){
+        const test=i=>{if(read(i))closest=Math.min(closest,estimate(i));};
+        for(let u=-d;u<=d;u++){
+          test(goal+d*w+u);test(goal-d*w+u);
+          if(Math.abs(u)<d){test(goal+u*w-d);test(goal+u*w+d);}
+        }
+      }
+      if(!Number.isFinite(closest))closest=0;
+      let best=Infinity,end,expire=foot?2350000:1220000;
+      for(let v=-4;v<=4;v++)for(let u=-4;u<=4;u++){
+        const i=start+v*w+u;
+        const price=read(i);
+        if(!price)continue;
+        const seed=point(i);
+        if(clear(a,seed,1.38))put(i,9,Math.round(distance(a,seed)*price*10/pitch));
+      }
+      for(let steps=0;count&&steps<expire;steps++){
+        const {cells,rank}=heap,i=cells[0],last=cells[--count],value=rank[count];
+        let k=0;
+        while(k*2+1<count){
+          let j=k*2+1;
+          if(j+1<count&&rank[j+1]<rank[j])j++;
+          if(rank[j]>=value)break;
+          cells[k]=cells[j];rank[k]=rank[j];k=j;
+        }
+        cells[k]=last;rank[k]=value;
+        const page=pages[i>>>8],score=page[i&255];
+        if(score&16)continue;
+        page[i&255]=score|16;
+        const gap=estimate(i);
+        if(gap<best){
+          best=gap;end=i;
+          if(gap<=closest)break;
+          if((gap-closest)*pitch<(foot?3:14))expire=Math.min(expire,steps+(foot?3200:6200));
+          else if(gap*pitch<(foot?14:28))expire=Math.min(expire,steps+58000);
+        }
+        const d=score>>>5;
+        for(let j=0;j<8;j++){
+          const u=i+delta[j];
+          const code=read(u);
+          if(!code||pages[u>>>8]?.[u&255]&16)continue;
+          if(j>=4&&(!read(i+(j%2?-1:1))||!read(i+(j<6?w:-w))))continue;
+          put(u,j+1,d+code*(j<4?10:14));
+        }
+      }
+      if(end===undefined||best*pitch>(foot?35:320))return null;
+      const points=[];
+      for(let n=end;;){
+        points.push(point(n));
+        const j=(pages[n>>>8][n&255]&15)-1;
+        if(j===8)break;
+        n-=delta[j];
+      }
+      points.reverse();points.unshift(a);
+      if(distance(points.at(-1),b)>.02&&clear(points.at(-1),b,1.67))points.push(b);
+      // Pull tight on straight avenues. The cost of a shortcut must be
+      // comparable to the original path, including the narrowest point.
+      const prefix=[0],price=points.map(q=>read(grid.cell(q.x,q.z))||20);
+      for(let i=1;i<points.length;i++)prefix[i]=prefix[i-1]+price[i]*distance(points[i-1],points[i]);
+      function clearCut(i,j){
+        const a=points[i],b=points[j],d=distance(a,b),n=Math.ceil(d*2.15/pitch);
+        let peak=0,sum=0;
+        for(let k=i;k<=j;k++)peak=Math.max(peak,price[k]);
+        const total=(prefix[j]-prefix[i]+.65*d+3)*n/d;
+        for(let k=1;k<n;k++){
+          const code=read(grid.cell(a.x+(b.x-a.x)*k/n,a.z+(b.z-a.z)*k/n));
+          if(!code||code>peak+(foot?6:3)||(sum+=code)>total)return false;
+        }
+        return clear(a,b,1.61);
+      }
+      const out=[global(a)];
+      for(let i=0;i+1<points.length;){
+        let j=Math.min(points.length-1,i+Math.ceil(182/pitch));
+        while(j>i+1&&!clearCut(i,j))j-=Math.max(1,Math.floor((j-i)*.135));
+        if(j===i+1&&!clear(points[i],points[j],1.28)){
+          if(!foot||retries>=5)return null;
+          // A raised walk may overlap the street in the source's 2D mask.
+          // Resolve its edge locally, keeping both ends of the ramp open.
+          const q=grid.cell(points[j].x,points[j].z),r=Math.ceil(12/pitch);
+          for(let v=-r;v<=r;v++)for(let u=-r;u<=r;u++){
+            const k=q+w*v+u;
+            if(!read(k))continue;
+            const pt=point(k),y=floor(pt.x,pt.z,.28);
+            if(y==null){cost[k]=255;continue;}
+            for(let m=0;m<4;m++){
+              const near=point(k+delta[m]),level=floor(near.x,near.z,.28);
+              if(level!=null&&y-level>.45){cost[k]=255;break;}
+            }
+          }
+          return campusPath(a,b,start,goal,retries+1);
+        }
+        out.push(global(points[j]));i=j;
+      }
+      return out;
+    }
     function plan(from,to){
       const a=local(from),b=local(to);
       if(distance(a,b)<.13)return [from,to];
@@ -123,11 +270,12 @@ SB.streetRoute=(()=>{
       grid??=map?.raster?map.raster():raster(p,map,columns,props,extras);
       const {w,h,cost,point,cell,pitch}=grid;
       const start=cell(a.x,a.z),goal=cell(b.x,b.z);
+      if(map?.raster)return campusPath(a,b,start,goal);
       const zEnd=Math.floor(goal/w),xEnd=goal%w;
       const dist=i=>Math.hypot(i%w-xEnd,Math.floor(i/w)-zEnd);
       const moves=[1,-1,w,-w,w+1,w-1,1-w,-w-1],open=[];
       const scores=new Map(),prev=new Map();
-      const bias=p.monument||p.campus?14:25.5;
+      const bias=p.monument?14:25.5;
       let end=null,best=Infinity,cap=p.monument?86200:37500;
       function put(i,parent,d){
         const old=scores.get(i);
@@ -191,16 +339,16 @@ SB.streetRoute=(()=>{
         // A clear straight across grass can be shorter than the visible
         // street. Shortcut only if it stays on comparable road surfaces.
         let road=true;
-        if(p.monument||p.campus){
+        if(p.monument){
           for(let k=i;k<=j;k+=2)if(cost[cell(line[k].x,line[k].z)]>14){road=false;break;}
         }
         let verge=0;
         for(let k=1;k<n;k++){
           const at=cell(a.x+(b.x-a.x)*k/n,a.z+(b.z-a.z)*k/n);
           if(!cost[at])return false;
-          if((p.monument||p.campus)&&cost[at]>14)verge++;
+          if(p.monument&&cost[at]>14)verge++;
         }
-        return !p.monument&&!p.campus||verge<=(road?2:Math.max(5,n*.25))||distance(a,b)<12;
+        return !p.monument||verge<=(road?2:Math.max(5,n*.25))||distance(a,b)<12;
       }
       for(let i=0;i<line.length-1;){
         let j=Math.min(line.length-1,i+Math.round(146/pitch));

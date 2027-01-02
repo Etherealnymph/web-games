@@ -22,7 +22,9 @@ Object.assign(SB,(()=>{
         gl_FragColor=vec4(color.rgb,color.a*(exp(-r*r*9.)*.29+exp(-r*r*68.)));
       }`});
     const star=new T.Points(dots,mat);star.frustumCulled=false;scene.add(star);
-    return (pos,base,t,pixel)=>{
+    return (pos,base,t,pixel,hidden=false)=>{
+      star.visible=!hidden;
+      if(hidden)return;
       mat.uniforms.offset.value.set(pos.x%44,pos.y%26,pos.z%44);mat.uniforms.time.value=t;mat.uniforms.density.value=pixel;
     };
   }

@@ -392,14 +392,21 @@ Object.assign(SB,(()=>{
       if(columns.size>2400)columns.clear();
       columns.set(id,ok?p:null);return ok?p:null;
     }
-    for(const p of halts){
-      const co=Math.cos(p.bearing),si=Math.sin(p.bearing);
-      for(const d of [16,-16,20,-20,24,-24,32,-32,44,-44,58,-58,78,-78,96,-96]){
-        const x=p.x+co*d,z=p.z-si*d;
-        if(roads.nearby(x,z,8.2).length||G.at(x,z,3)||SB.waterways.wet(x,z,6))continue;
-        p.lift=d;break;
+    for(const p of halts)SB.stationAccess(p,roads);
+    // Reserve the whole envelope of trees, overhangs and roadside signs.
+    function reserved(x,z,r=0){
+      let hit=false;
+      spatial.visit(x,z,r+7,e=>{
+        if(hit)return;
+        const u=x-e.p.x,v=z-e.p.z,d=clamp(u*e.dx+v*e.dz,0,e.length);
+        if((u-d*e.dx)**2+(v-d*e.dz)**2<(7+r)**2)hit=true;
+      });
+      if(hit)return true;
+      for(const p of platformsAt(x,z)){
+        if(Math.abs(p.x-x)>120+r||Math.abs(p.z-z)>120+r)continue;
+        if(SB.stationAccess(p).reserved(x,z,r))return true;
       }
-      p.lift??=18;
+      return false;
     }
     function clearance(x,z,r=0,above=false){
       let h=0;
@@ -409,12 +416,12 @@ Object.assign(SB,(()=>{
           const p=column(line,32*Math.round(s/32));
           if(p&&Math.hypot(p.x-x,p.z-z)<=r+1.18)h=Math.max(h,p.y);
         }
-        for(const {p,s:t} of line.stations){
-          if(!p.halt||Math.abs(t-s)>r+115)continue;
-          if(above&&d<=r+15.5)h=Math.max(h,p.y+7);
-          if(p.lift&&Math.hypot(p.x+Math.cos(p.bearing)*p.lift-x,p.z-Math.sin(p.bearing)*p.lift-z)<=r+2.2)
-            h=Math.max(h,p.y+4);
-        }
+      }
+      for(const p of platformsAt(x,z)){
+        if(Math.abs(p.x-x)>122+r||Math.abs(p.z-z)>122+r)continue;
+        const a=SB.stationAccess(p);
+        if(above&&a.reserved(x,z,r))h=Math.max(h,p.y+7);
+        if(a.blocked(x,z,r))h=Math.max(h,p.y+4);
       }
       return h;
     }
@@ -429,7 +436,7 @@ Object.assign(SB,(()=>{
           buckets.get(k).push(p);
         }
     const platformsAt=(x,z)=>buckets.get(key(Math.floor(x/2048),Math.floor(z/2048)))||none;
-    return {lines,tracks,halts,index,clearance,near,column,platformsAt,...graph(tracks)};
+    return {lines,tracks,halts,index,clearance,reserved,near,column,platformsAt,...graph(tracks)};
   }
   // Propagate the braking envelope backwards from curves and the far platform,
   // as in RailVista's speed adviser, with shorter braking distances on this map.
@@ -455,8 +462,8 @@ Object.assign(SB,(()=>{
       if(Math.abs(p.x-pos.x)>135||Math.abs(p.z-pos.z)>135)continue;
       const x=pos.x-p.x,z=pos.z-p.z;
       const u=x*Math.cos(p.bearing)-z*Math.sin(p.bearing),v=x*Math.sin(p.bearing)+z*Math.cos(p.bearing);
-      if(Math.abs(v)<105&&Math.abs(u)<14.3&&pos.y>p.y-.3||
-        Math.abs(v)<4&&Math.abs(u-p.lift)<4)return p;
+      if(Math.abs(v)<111&&Math.abs(u)<14.3&&pos.y>p.y-.3||
+        SB.stationAccess(p).inside(u,v,3))return p;
       const d=Math.hypot(x,z);
       if(d<r){r=d;best=p;}
     }
@@ -587,16 +594,10 @@ Object.assign(SB,(()=>{
           SB.roadBoard(group,p.name,x+s*10.35*co,h-.06,z-s*10.35*si,a,8,1.51,'#145175');
         }
       }
-      if(p.lift){
-        const u=p.lift;
-        box(0x557284,u,(h-2)/2,0,3.54,h+6,3.84);
-        box(0x81c2d3,u,(h+1)/2,0,3.76,h+4,3.18);
-        if(Math.abs(u)>10)box(0xcfd7d7,(u+Math.sign(u)*10)*.5,h+.48,0,Math.abs(u)-10,.69,3.65);
-        box(0x24384b,u,1.18,0,3.78,2.36,1.94);
-        if(!high&&d<260){
-          const a=p.bearing-Math.sign(u)*Math.PI/2;
-          SB.roadBoard(group,p.name,x+u*co-1.9*Math.sign(u)*co,3.84,z-u*si+1.9*Math.sign(u)*si,a,4.8,1,'#155769');
-        }
+      if(high||d>628)for(const {u,v} of SB.stationAccess(p).lifts){
+        box(0x557284,u,(h-2)/2,v,3.54,h+6,3.84);
+        box(0x81c2d3,u,(h+1)/2,v,3.76,h+4,3.18);
+        box(0xcfd7d7,(u+Math.sign(u)*10)*.5,h+.48,v,Math.abs(u)-10,.69,3.65);
       }
     }
     if(!b.p.length)return null;
